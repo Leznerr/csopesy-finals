@@ -526,4 +526,4 @@ html[data-emphasis=off] .ct-mark{color:inherit;font-weight:inherit}
 @media(max-width:540px){:root{--ct-heading:1.5rem;--ct-section:1.125rem;--ct-question:1.125rem}html[data-reading=comfortable]{--ct-question:1.25rem}html body .cm-lesson-map li{flex-basis:110px}html body .cm-lesson-node strong,html body .cf-node b{font-size:var(--ct-note)}html body .app-header{overflow-y:visible}html body .brand small{font-size:.625rem}}
 
 /* Respect browser default text scaling; the legacy 15px root otherwise shrinks rem tokens. */
-html{font-size:100%}
+:root{font-size:100%}
