@@ -57,3 +57,5 @@ This is a browser-based visual and functional refinement, not a claim of native 
 - Question bank and core grading engines untouched. No claim of universal custom diagrams or empirically verified retention improvement. Candidate requires browser and accessibility QA before release.
 
 - Added optional verbatim related-method disclosures from existing lesson cards at exact matching anchors, excluding broad MID and QUIZ6.3 anchors. Scenario recall retains the original context. Mobile flow diagrams use compact numbered rows. The semaphore aid compares the two operations rather than suggesting they always occur sequentially.
+
+- Final browser QA: complete 10-question guided round, 32/32 answer fields; 4/32 first-pass score and history/results confirmed. Ten representative component/theme scans showed zero detected violations. Recall dialog opens, reveals on request, restores focus on Escape, fits 390px viewport; manual theme text/placeholder review led to a contrast fix. No new persistent learning state.
