@@ -52,7 +52,7 @@ function academyAdvance(checkOnly=false){
  const check=acButton("check");if(check)return click(check);
  if(checkOnly)return false;
  const step=acButton("next");if(step)return click(step);
- return false;
+ return click(acButton("practice")||find(".ac-practice-result button[data-ac=fresh]"));
 }
 function primary(){
  if(ctx.view()==="exam")return advance();
@@ -124,7 +124,7 @@ function openPalette(){
  search.addEventListener("input",showMatches);
  search.addEventListener("keydown",e=>{if(e.isComposing)return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(filtered.length){selected=(selected+(e.key==="ArrowDown"?1:-1)+filtered.length)%filtered.length;drawOptions(true);}}else if(e.key==="Enter"){e.preventDefault();if(!e.repeat)choose(selected);}});
  d.addEventListener("click",e=>{let opt=e.target.closest("[data-key-index]");if(opt)choose(Number(opt.dataset.keyIndex));if(e.target.closest("[data-key-close]"))d.close();});
- d.querySelector("#ace-key-enabled").addEventListener("change",e=>{enabled=e.target.checked;doc.body.dataset.keysEnabled=enabled?"on":"off";try{root.localStorage.setItem("csopesy-keys-enabled-v1",enabled?"on":"off");}catch{}clearPrefix();});
+ d.querySelector("#ace-key-enabled").addEventListener("change",e=>{enabled=e.target.checked;doc.body.dataset.keysEnabled=enabled?"on":"off";try{if(root.ACEProgress)root.ACEProgress.write("csopesy-keys-enabled-v1",enabled?"on":"off");else root.localStorage.setItem("csopesy-keys-enabled-v1",enabled?"on":"off");}catch{}clearPrefix();});
  d.addEventListener("close",()=>{d.remove();if(dialog===d)dialog=null;if(!d.dataset.executing&&previousFocus?.isConnected)previousFocus.focus();},{once:true});
  showMatches();d.showModal();search.focus();
 }
