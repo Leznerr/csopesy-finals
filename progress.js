@@ -27,14 +27,14 @@ function normalize(p,validateMain){
 }
 const pure={decide,normalize,canonical,meaningful,KEYS};
 if(typeof module!=="undefined"&&module.exports){module.exports=pure;return;}
-const ls=root.localStorage, observed={},volatile={};let hooks=null,failed=false,stale=false,mirrorFailed=false,client=null,user=null,busy=false,queued=false,timer=null,conflict=null,message="Saved on this device",connected=false,meta=null;
+let ls;try{ls=root.localStorage;}catch{}const observed={},volatile={};let hooks=null,failed=false,stale=false,mirrorFailed=false,client=null,user=null,busy=false,queued=false,timer=null,conflict=null,message="Saved on this device",connected=false,meta=null;
 function read(k){try{return ls.getItem(k);}catch{return null;}}
 function parse(raw){try{return JSON.parse(raw);}catch{return null;}}
 function rawValue(k,v){return k===KEYS[3]?v:JSON.stringify(v);}
 function readValue(k){const raw=Object.hasOwn(volatile,k)?volatile[k]:read(k);return k===KEYS[3]?raw:parse(raw);}
-function paint(){const x=document.getElementById("cloud-sync-state");if(x)x.textContent=message;const y=document.getElementById("storage");if(y&&stale)y.textContent="Another tab changed progress — export this tab before reloading";const z=document.getElementById("cloud-dialog-status");if(z)z.textContent=message;}
+function paint(){const x=document.getElementById("cloud-sync-state");if(x)x.textContent=message;const h=document.getElementById("cloud-sync-inline");if(h)h.textContent=message;const y=document.getElementById("storage");if(y&&stale)y.textContent="Another tab changed progress — export this tab before reloading";const z=document.getElementById("cloud-dialog-status");if(z)z.textContent=message;}
 function status(m){message=m;paint();}
-function recoverInterrupted(){const raw=read(JOURNAL);if(!raw)return;try{const j=JSON.parse(raw);for(const k of KEYS){if(j.previous[k]===null)ls.removeItem(k);else ls.setItem(k,j.previous[k]);}if(j.mirror===null)ls.removeItem(MIRROR);else ls.setItem(MIRROR,j.mirror);ls.removeItem(JOURNAL);}catch{failed=true;status("Recovery interrupted — export progress before continuing.");}}
+function recoverInterrupted(){const raw=read(JOURNAL);if(!raw)return;try{const j=JSON.parse(raw);for(const k of KEYS){if(j.previous[k]===null)ls.removeItem(k);else ls.setItem(k,j.previous[k]);}if(j.mirror===null)ls.removeItem(MIRROR);else ls.setItem(MIRROR,j.mirror);if(Object.hasOwn(j,"meta")){if(j.meta===null)ls.removeItem(META);else ls.setItem(META,j.meta);}ls.removeItem(JOURNAL);}catch{failed=true;status("Recovery interrupted — export progress before continuing.");}}
 recoverInterrupted();
 for(const k of KEYS)observed[k]=read(k);
 function readMain(validate){const a=parse(read(MAIN));if(a&&validate(a))return a;const b=parse(read(MIRROR));if(b&&validate(b)){try{const raw=read(MAIN);if(raw)ls.setItem(MAIN+"-recovery",raw);ls.setItem(MAIN,JSON.stringify(b));observed[MAIN]=read(MAIN);}catch{failed=true;}return b;}return null;}
@@ -47,7 +47,7 @@ function write(k,raw){
   if(k===MAIN){try{ls.setItem(MIRROR,raw);mirrorFailed=false;}catch{mirrorFailed=true;}}
   if(!stale&&Object.keys(volatile).length===0)failed=false;
   if(mirrorFailed)status("Saved locally; recovery copy unavailable (storage full).");
-  else if(!connected&&!stale)status("Saved on this device");
+  else if(!connected&&!stale&&!failed)status("Saved on this device");
   schedule();return true;
  }catch{failed=true;status(stale?"Another tab changed progress. Export this tab before reloading.":"Local save failed. Export your progress now.");return false;}
 }
@@ -60,7 +60,7 @@ function exportAll(){download(capture());}
 function apply(p,baseRecord){
  normalize(p,hooks.validate);const previous=Object.fromEntries(KEYS.map(k=>[k,read(k)]));const mirror=read(MIRROR);
  // Preserve both branches before any destructive replacement. Refuse if disk is full.
- const old=capture();ls.setItem(RECOVERY,JSON.stringify(old));ls.setItem(JOURNAL,JSON.stringify({previous,mirror}));
+ const old=capture();ls.setItem(RECOVERY,JSON.stringify(old));ls.setItem(JOURNAL,JSON.stringify({previous,mirror,meta:read(META)}));
  try{
   for(const k of KEYS){if(Object.hasOwn(p.data,k))ls.setItem(k,rawValue(k,p.data[k]));else ls.removeItem(k);}
   ls.setItem(MIRROR,JSON.stringify(p.data[MAIN]));
@@ -140,7 +140,7 @@ async function init(h){
  window.addEventListener("online",()=>schedule(0));window.addEventListener("focus",()=>schedule(0));
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")schedule(0);else if(user)schedule(0);});
  window.addEventListener("storage",e=>{if(KEYS.includes(e.key)&&e.newValue!==observed[e.key]){stale=true;status("Progress changed in another tab. Reload before studying; export first if you have unsaved work.");}});
- const cfg=root.ACE_CLOUD_CONFIG;if(!cfg?.url||!cfg?.key){paint();return;}
+ const cfg=root.ACE_CLOUD_CONFIG;if(!cfg?.url||!cfg?.key){if(!failed&&!stale&&!mirrorFailed)status("Local only · cloud not configured");else paint();return;}
  try{
   if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(cfg.url)||typeof cfg.key!=="string"||!cfg.key.startsWith("sb_publishable_"))throw Error("Expected Supabase public URL and publishable key");
   const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.49.4");
@@ -150,5 +150,5 @@ async function init(h){
   setInterval(()=>{if(document.visibilityState==="visible")schedule(0);},20000);
  }catch(e){status("Cloud sync unavailable · local progress kept");}
 }
-root.ACEProgress={readMain,write,capture,exportAll,importAll,init,schedule,paint};
+root.ACEProgress={readMain,write,capture,exportAll,importAll,init,schedule,paint,statusText:()=>message};
 })(typeof globalThis!=="undefined"?globalThis:this);
