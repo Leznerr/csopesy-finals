@@ -52,7 +52,7 @@ function academyAdvance(checkOnly=false){
  const check=acButton("check");if(check)return click(check);
  if(checkOnly)return false;
  const step=acButton("next");if(step)return click(step);
- return false;
+ return click(acButton("practice")||find(".ac-practice-result button[data-ac=fresh]"));
 }
 function primary(){
  if(ctx.view()==="exam")return advance();
