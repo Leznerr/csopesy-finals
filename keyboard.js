@@ -18,7 +18,7 @@ function interpret(e,s){
  if(e.shiftKey)return null;
  if(s.prefix&&routes[key])return "route:"+key;
  if(key==="g")return "prefix";
- if(e.button)return null;
+ if(e.button){if(s.view==="academy"&&e.stepButton&&(key==="ArrowLeft"||key==="ArrowRight"))return direct.academy[key];return null;}
  if(s.view==="exam"&&e.choiceCount&&/^[1-9]$/.test(key)&&Number(key)<=e.choiceCount)return "choice:"+key;
  return direct[s.view]?.[key]||(key==="Enter"?"primary":null);
 }
@@ -133,7 +133,7 @@ doc.addEventListener("focusin",e=>{if(prefix&&e.target.closest("input,select,tex
 doc.addEventListener("keydown",e=>{
  const t=e.target,tag=t.tagName||"", choice=!!t.closest?.("input[data-choice]"), textAnswer=!!t.closest?.("#numeric,input[data-ac-answer]"), gridText=!!t.closest?.("input[data-cell],.ac-input-grid input[data-ac-answer]");
  let editable=!!t.closest?.("input,select,textarea,[contenteditable]:not([contenteditable=false])"),button=!!t.closest?.("button,a[href],summary,[role=button]"),nativeInteractive=!!t.closest?.("[role=combobox],[role=listbox],[role=slider]");
- let ev={key:e.key,ctrlKey:e.ctrlKey,metaKey:e.metaKey,altKey:e.altKey,shiftKey:e.shiftKey,repeat:e.repeat,defaultPrevented:e.defaultPrevented,isComposing:e.isComposing,altGraph:e.getModifierState?.("AltGraph"),modal:!!doc.querySelector("dialog[open]"),editable:editable&&!choice,button,nativeInteractive,multiline:tag==="TEXTAREA"||!!t.closest?.("[contenteditable]:not([contenteditable=false])"),answerText:textAnswer||choice,gridText,choiceCount:ctx.view()==="exam"?main().querySelectorAll("[data-choice]:not(:disabled)").length:0};
+ let ev={key:e.key,ctrlKey:e.ctrlKey,metaKey:e.metaKey,altKey:e.altKey,shiftKey:e.shiftKey,repeat:e.repeat,defaultPrevented:e.defaultPrevented,isComposing:e.isComposing,altGraph:e.getModifierState?.("AltGraph"),modal:!!doc.querySelector("dialog[open]"),editable:editable&&!choice,button,stepButton:!!t.closest?.(".cm-stepper button[data-ac=prev],.cm-stepper button[data-ac=next],.cm-stepper button[data-ac=end]"),nativeInteractive,multiline:tag==="TEXTAREA"||!!t.closest?.("[contenteditable]:not([contenteditable=false])"),answerText:textAnswer||choice,gridText,choiceCount:ctx.view()==="exam"?main().querySelectorAll("[data-choice]:not(:disabled)").length:0};
  // Native radio/checkbox interaction stays intact; number shortcuts alone may select other options.
  if(choice&&(/^(Arrow|Home|End|Page)/.test(e.key)||e.key===" "||e.key==="Spacebar"))ev.editable=true;
  let a=interpret(ev,{view:ctx.view(),enabled,prefix});
