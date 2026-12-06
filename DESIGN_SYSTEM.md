@@ -21,3 +21,30 @@ Candidate cb4c19c213e614923d3e640e3ee9adbc726b95d2, based on production a2a672d8
 
 ## Scope and release limitations
 This is a browser-based visual and functional refinement, not a claim of native App Store certification, exhaustive coverage of every generated question state, or zero possible visual debt. No formal full WCAG audit or multi-device physical hardware test was run. Authenticated email and cross-device sync acceptance remains a separate owner test; v3.0 does not change cloud logic or data. Keep existing browser storage and use the same email on devices.
+
+## Cognitive Motion — first candidate (not released)
+- Solver definitions, generation, scoring, assessment bank, persistence formats preserved.
+- Academy worked examples: semantic process identity, CPU lanes, queue, burst meters, replacement reference rail, frame state and policy order, PCB byte reversal replay. Step navigation updates only the solution workspace; restores control focus and preserves worksheet scroll.
+- Searchable topic finder supplements native select; independent perfect attempts shown separately. Feedback highlights correct/incorrect fields.
+- Motion respects reduced-motion preferences. No autoplay, grading delays, mandatory effects. Theme contrast needs browser validation.
+- First increment, not all 54 specialized visualization types. No ACE or sync changes. Browser and regression gates required before merge.
+
+
+### Cognitive Motion II — staged worked examples
+- Added fixed, explicitly illustrative worked-example sequences for non-simulator topics across processes, synchronization, deadlocks, memory, virtual memory, program analysis and permissions. Existing generated exercises remain separate and original reference examples stay available in a disclosure.
+- Each stage shows the current decision, state, relevant quantities and calculation, with explicit text labels and a final rule/trap recap. Examples never render in independent practice. Saved step clamping covers lesson and simulator modes without changing the storage schema.
+- These are teaching illustrations, not a replacement engine; independent scoring and question generation remain unchanged. Browser QA and accessibility verification still required.
+
+
+### Cognitive Motion III — study shell and retrieval
+- Home evidence uses actual first-pass results and unresolved mistakes, never fabricated activity. Semantic navigation icons, saved attempt progress, and exam-completion progress keep assessment state explicit.
+- Feedback separates grade, submitted response (or missed grid rows), expected value and original rationale; no inferred misconception claims. Results show first-pass evidence separately from corrected score.
+- Optional typed prediction is ephemeral, self-assessed and only available in staged worked examples. Hints use the existing lesson steps only in guided practice; independent practice and reserved assessments remain unchanged.
+- Version/cache labels bumped to 3.1 on this candidate. Browser validation and screenshot review still required before release.
+
+
+### Cognitive Motion IV — final remediation and evidence
+- Academy previous/next arrow shortcuts now operate while focused on stepper buttons; other interactive elements retain native behavior. Added key shortcut metadata and regression tests.
+- Screenshot inspection of Home and Academy led to a compact mobile intro, preserving rules and guided/independent evidence in accessible disclosures. At 390×844, address walkthrough top moved from 834px to 632px (202px improvement); 108/108 final-step topic/theme overflow checks passed.
+- Settled-state axe scan identified light-mode Study library summary contrast of 4.28:1 caused by opacity; removed opacity. Semantic text token contrasts on flat theme surfaces measured minimum 4.68 light / 6.15 dark before this fix. Transition-time scans are not representative of settled states; rerun after animations settle.
+- Isolated guided 10-question assessment submitted with correct 3/10 first-pass summary, 10/10 completed fields and history entry; save/resume preserved attempt ID and answers. Reduced motion yielded zero workspace animations. Local navigation timing is diagnostic only, not field Core Web Vitals. No authenticated sync or physical-device acceptance performed.
