@@ -42,9 +42,47 @@ function generated(q,gen){
  const id=gen.parseId(q.id);if(!id)return null;
  try{const b=gen.generate(id.kind,id.seed),r=b.records[id.index];if(!r||r.prompt!==q.prompt||r.context!==q.context||JSON.stringify(r.answer)!==JSON.stringify(q.answer))return null;return b;}catch{return null;}
 }
+function fixedBundle(q,C){
+ if(!C||!q.id||q.id.startsWith("G3:"))return null;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>String(a)===String(b),ctx=String(q.context??""),p=String(q.prompt??"");
+ const proc=[...ctx.matchAll(/^(P\d+) \| (\d+) \| (\d+)(?: \| (\d+))?$/gm)].map(m=>({id:m[1],at:+m[2],bt:+m[3],pr:+(m[4]||1),need:+(m[4]||1)}));
+ if(proc.length&&q.type==="grid"){
+  const metric=q.columns?.join(",")==="TAT,WT",cpu=q.rows?.every(x=>/^CPU\d+$/.test(x));
+  if((metric||cpu)&&(/^(V\d+-[GM]|LAB-(fcfs|sjf|srtf|prio|pprio|rr)|MID-(28|29)|MOCK-G[23])$/.test(q.id))){
+   let timeline,match=String(q.explanation??"").match(/CPU timeline:\s*((?:\d+:\s*(?:P\d+|0|Idle)(?:\/(?:P\d+|0|Idle))*(?:\s*·\s*|\s*$))+)/);
+   if(match){const pairs=[...match[1].matchAll(/(\d+):\s*([^·\s]+)/g)];if(pairs.some((v,n)=>+v[1]!==n))return null;timeline=pairs.map(v=>v[2].includes("/")?v[2].split("/"):v[2]);}
+   else if(cpu&&q.rows.length===2&&q.columns.every((x,n)=>+x===n)){timeline=q.columns.map((_,n)=>q.rows.map((_,h)=>q.answer[h*q.columns.length+n]));}
+   else if(metric&&/Two CPUs.*global SRTF/i.test(ctx)){timeline=C.multicore(proc,2,"srtf").timeline;}
+   else if(metric&&q.id==="MOCK-G3"){return null;}
+   if(timeline?.length){const n=Array.isArray(timeline[0])?timeline[0].length:1,units=timeline.map(v=>Array.isArray(v)?v:[v]);let invalid=units.some((u,t)=>u.length!==n||new Set(u.filter(v=>v!=="0"&&v!=="Idle")).size!==u.filter(v=>v!=="0"&&v!=="Idle").length||u.some(v=>v!=="0"&&v!=="Idle"&&!proc.some(x=>x.id===v&&x.at<=t)));if(invalid)return null;const metrics=proc.map(x=>{let times=units.map((u,t)=>u.includes(x.id)?t:-1).filter(t=>t>=0),st=times[0],ct=times.at(-1)+1,tat=ct-x.at;return {id:x.id,st,ct,tat,wt:tat-x.bt,rt:st-x.at,count:times.length};});if(metrics.some((m,j)=>m.count!==proc[j].bt))return null;
+    if(metric&&!same(metrics.flatMap(m=>[m.tat,m.wt]),q.answer))return null;
+    if(cpu){if(q.columns.length<timeline.length)return null;const exp=q.rows.flatMap((_,h)=>q.columns.map((_,t)=>units[t]?.[h]??"0"));if(!same(exp,q.answer))return null;}
+    return {kind:"fixed-scheduling",spec:{p:proc},result:{timeline,metrics}};
+   }
+  }
+  const snap=p.match(/^Fill physical memory and backing store at t=(\d+)\.$/),queue=ctx.match(/Initial free queue: \[([\d, ]+)\]/);
+  if(snap&&queue&&ctx.includes("Whole-process LRU")&&q.columns?.join(",")==="Owner"){
+   const frames=queue[1].split(",").map(Number),r=C.swapping(proc,frames,"lru"),z=r.trace[+snap[1]];if(!z)return null;
+   const expected=q.rows.map(row=>{let m=row.match(/^Frame (\d+)$/);if(m)return Object.keys(z.resident).find(id=>z.resident[id].includes(+m[1]))||"Free";m=row.match(/^Backing (\d+)$/);return m?z.backing[+m[1]]||"Free":null;});
+   if(expected.every((v,n)=>eq(v,q.answer[n])))return {kind:"swaplru",spec:{p:proc,frames,mode:"lru"},result:r};
+  }
+ }
+ let m=p.match(/^(FIFO|LRU|OPT): (\d+) initially empty frames;/);
+ if(m&&q.type==="grid"&&q.rows?.at(-1)==="Fault/Hit"&&q.columns.every(v=>/^\d+$/.test(v))){const k=m[1].toLowerCase(),n=+m[2],refs=q.columns.map(Number),r=C.replacement(refs,n,k),expected=[...Array.from({length:n},(_,h)=>r.states.map(v=>String(v[h]??"-"))).flat(),...r.hits.map(h=>h?"H":"F")];if(same(expected,q.answer))return {kind:k,spec:{refs,n},result:r};}
+ m=p.match(/^(FIFO|LRU|OPT),? (\d+) frames: (.+)\?$/);const ref=ctx.match(/^Reference string: ([\d, ]+)\./);
+ if(m&&ref&&q.type==="number"){const k=m[1].toLowerCase(),n=+m[2],refs=ref[1].split(",").map(Number),r=C.replacement(refs,n,k);let expected=null;const v=m[3].match(/^victim at reference (\d+)$/);if(m[3]==="page faults")expected=r.faults;else if(v)expected=r.victims[+v[1]-1];else if(m[3]==="hit ratio as a percentage rounded to one decimal")expected=Number((100*(refs.length-r.faults)/refs.length).toFixed(1));if(expected!==null&&eq(expected,q.answer))return {kind:k,spec:{refs,n},result:r};}
+ if(q.id==="LAB-SEM"&&p.startsWith("Semaphore starts at 1.")){const events=q.rows.map(x=>x.split(" ")),initial=1,r=C.semaphore(initial,events);if(same(r.map(x=>x.value),q.answer))return {kind:"sem",spec:{initial,events},result:r};}
+ if(q.id==="LAB-BANK"&&p==="Compute Need=Max−Allocation. Available=(1,2). P1 Max=(3,3), Alloc=(2,1); P2 Max=(4,3), Alloc=(1,2); P3 Max=(2,2), Alloc=(1,0)."){const max=[[3,3],[4,3],[2,2]],alloc=[[2,1],[1,2],[1,0]],available=[1,2],r=C.banker(max,alloc,available);if(same(r.need.flat(),q.answer))return {kind:"banker",spec:{max,alloc,available},result:r};}
+ if(q.id==="LAB-TLB"&&p==="TLB lookup=10ns, RAM=100ns, hit ratio=.9, serial lookup, single-level table, no faults. Enter ns.") {const h=.9,t=10,m=100,r=C.tlb(h,t,m);if(same(r.map(x=>Number(x.toFixed(2))),q.answer))return {kind:"tlb",spec:{h,t,m},result:r};}
+ if(q.id==="LAB-ADDR"&&p==="Page size 1024 bytes, logical address 2500; page 2 maps to frame 7. Enter decimal.") {const pageSize=1024,table=[0,0,7],addresses=[2500],r=C.address(pageSize,table,addresses);if(same(r.flat(),q.answer))return {kind:"address",spec:{pageSize,table,addresses},result:r};}
+ m=p.match(/^(\d+)-byte pages; page table \[([\d, ]+)\]\. Translate address (\d+)\.$/);
+ if(m&&q.type==="number"){const pageSize=+m[1],table=m[2].split(",").map(Number),addresses=[+m[3]],r=C.address(pageSize,table,addresses);if(eq(r[0][2],q.answer))return {kind:"address",spec:{pageSize,table,addresses},result:r};}
+ if(q.id==="LAB-FRAME"&&p==="Proportional allocation, 24 frames, process sizes 10,20,30 pages; exact shares."){const sizes=[10,20,30],m=24,r=C.frames(sizes,m);if(same(r.proportional,q.answer))return {kind:"frames",spec:{sizes,m},result:r};}
+ return null;
+}
 function solution(q,gen=root.ACEGen){
  const p=pcb(q);if(p)return pcbSolution(q,p);
- const b=generated(q,gen);if(!b)return "";
+ let b=generated(q,gen);if(!b){try{b=fixedBundle(q,root.ACECompute)}catch{return "";}}if(!b)return "";
  const {kind:k,spec:s,result:r}=b;let parts=[];
  const add=(t,html)=>parts.push(step(parts.length+1,t,html));
  if(r.metrics&&s.p){
