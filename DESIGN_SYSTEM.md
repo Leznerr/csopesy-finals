@@ -59,3 +59,10 @@ This is a browser-based visual and functional refinement, not a claim of native 
 - Added optional verbatim related-method disclosures from existing lesson cards at exact matching anchors, excluding broad MID and QUIZ6.3 anchors. Scenario recall retains the original context. Mobile flow diagrams use compact numbered rows. The semaphore aid compares the two operations rather than suggesting they always occur sequentially.
 
 - Final browser QA: complete 10-question guided round, 32/32 answer fields; 4/32 first-pass score and history/results confirmed. Ten representative component/theme scans showed zero detected violations. Recall dialog opens, reveals on request, restores focus on Escape, fits 390px viewport; manual theme text/placeholder review led to a contrast fix. No new persistent learning state.
+
+
+## Cognitive Typography v3.3 — Precision Academic candidate
+- Self-hosted Latin WOFF2 fonts from Google Fonts: Inter v20 variable 400–700 (48,256 B), IBM Plex Mono v23 regular (14,648 B), Atkinson Hyperlegible Next v7 variable 400–700 (33,996 B); OFL notices included. Unsupported glyphs fall back to system fonts. No external font requests.
+- Relative semantic type tokens, 72ch explanatory measure, tabular numerals, literal code preservation and local reading density/typeface/emphasis preferences. Legacy CSS remains, with a final scoped semantic layer.
+- 17 exact-ID/source-matched emphasis rules. Strict process-value dictionary and multicore timeline adapters retain original explanation disclosure and fall back on unsupported syntax. No inferred arithmetic, grading, prompts or option changes.
+- No new spaced scheduler, mastery certification, full syntax highlighting or adaptive fading in this increment. Candidate requires browser/font/zoom and assessment checks.
