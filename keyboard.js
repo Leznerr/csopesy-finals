@@ -11,13 +11,14 @@ function interpret(e,s){
  if(e.ctrlKey||e.metaKey||e.altKey)return null;
  if(e.gridText&&key==="Enter")return e.shiftKey?"cell-prev":"cell-next";
  if(e.answerText&&!e.shiftKey&&key==="Enter")return s.view==="exam"?"advance":"academy-check";
- if(e.editable||e.button||e.nativeInteractive)return null;
+ if(e.editable||e.nativeInteractive)return null;
  if(key==="Escape"&&s.prefix)return "cancel-prefix";
  if(!s.enabled)return null;
- if((key==="?"||key==="/")&&!e.shiftKey||key==="?")return "palette";
+ if(key==="?"||key==="/"&&!e.shiftKey)return "palette";
  if(e.shiftKey)return null;
  if(s.prefix&&routes[key])return "route:"+key;
  if(key==="g")return "prefix";
+ if(e.button)return null;
  if(s.view==="exam"&&e.choiceCount&&/^[1-9]$/.test(key)&&Number(key)<=e.choiceCount)return "choice:"+key;
  return direct[s.view]?.[key]||(key==="Enter"?"primary":null);
 }
@@ -26,6 +27,7 @@ const doc=root.document,ctx=root.ACEKeyboardContext;if(!doc||!ctx)return;
 const main=()=>doc.getElementById("main");
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let enabled=true;try{enabled=root.localStorage.getItem("csopesy-keys-enabled-v1")!=="off";}catch{}
+doc.body.dataset.keysEnabled=enabled?"on":"off";
 let prefix=false,prefixTimer=null,dialog=null,entries=[],filtered=[],selected=0,opener=null;
 const status=doc.createElement("div");status.className="ace-key-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");doc.body.append(status);
 const live=(msg)=>{status.textContent=msg;status.classList.toggle("shown",!!msg);};
@@ -118,12 +120,12 @@ function openPalette(){
  clearPrefix();if(doc.querySelector("dialog[open]"))return;
  opener=doc.activeElement;entries=describeCommands();dialog=doc.createElement("dialog");dialog.id="ace-key-dialog";dialog.setAttribute("aria-labelledby","ace-key-title");
  dialog.innerHTML=`<div class="ace-key-head"><div><h2 id="ace-key-title">Keyboard controls</h2><small>Search any page, topic or action.</small></div><button type="button" data-key-close aria-label="Close keyboard controls">Esc</button></div><label class="ace-key-search-label" for="ace-key-search">Find a command</label><input id="ace-key-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="ace-key-options" autocomplete="off" placeholder="e.g. Round Robin, resume, mock exam"><div class="ace-key-options" id="ace-key-options" role="listbox" aria-label="Commands"></div><div class="ace-key-footer"><small><kbd>↑</kbd> <kbd>↓</kbd> Choose · <kbd>Enter</kbd> Run · <kbd>Esc</kbd> Close</small><small><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> Move between controls · <kbd>Enter</kbd> next text worksheet cell · <kbd>Ctrl/⌘+Enter</kbd> check answer</small><label><input id="ace-key-enabled" type="checkbox" ${enabled?"checked":""}> Enable quick single-key shortcuts</label><small>Turn off quick keys to avoid accidental commands. Alt+Shift+K always opens this menu.</small></div>`;
- let d=dialog;doc.body.append(d);let search=d.querySelector("#ace-key-search");
+ let d=dialog,previousFocus=opener;doc.body.append(d);let search=d.querySelector("#ace-key-search");
  search.addEventListener("input",showMatches);
  search.addEventListener("keydown",e=>{if(e.isComposing)return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(filtered.length){selected=(selected+(e.key==="ArrowDown"?1:-1)+filtered.length)%filtered.length;drawOptions(true);}}else if(e.key==="Enter"){e.preventDefault();if(!e.repeat)choose(selected);}});
  d.addEventListener("click",e=>{let opt=e.target.closest("[data-key-index]");if(opt)choose(Number(opt.dataset.keyIndex));if(e.target.closest("[data-key-close]"))d.close();});
- d.querySelector("#ace-key-enabled").addEventListener("change",e=>{enabled=e.target.checked;try{root.localStorage.setItem("csopesy-keys-enabled-v1",enabled?"on":"off");}catch{}clearPrefix();});
- d.addEventListener("close",()=>{d.remove();if(dialog===d)dialog=null;if(!d.dataset.executing&&opener?.isConnected)opener.focus();},{once:true});
+ d.querySelector("#ace-key-enabled").addEventListener("change",e=>{enabled=e.target.checked;doc.body.dataset.keysEnabled=enabled?"on":"off";try{root.localStorage.setItem("csopesy-keys-enabled-v1",enabled?"on":"off");}catch{}clearPrefix();});
+ d.addEventListener("close",()=>{d.remove();if(dialog===d)dialog=null;if(!d.dataset.executing&&previousFocus?.isConnected)previousFocus.focus();},{once:true});
  showMatches();d.showModal();search.focus();
 }
 doc.addEventListener("click",e=>{if(e.target.closest("[data-key-help]"))openPalette();});
@@ -131,9 +133,9 @@ doc.addEventListener("focusin",e=>{if(prefix&&e.target.closest("input,select,tex
 doc.addEventListener("keydown",e=>{
  const t=e.target,tag=t.tagName||"", choice=!!t.closest?.("input[data-choice]"), textAnswer=!!t.closest?.("#numeric,input[data-ac-answer]"), gridText=!!t.closest?.("input[data-cell],.ac-input-grid input[data-ac-answer]");
  let editable=!!t.closest?.("input,select,textarea,[contenteditable]:not([contenteditable=false])"),button=!!t.closest?.("button,a[href],summary,[role=button]"),nativeInteractive=!!t.closest?.("[role=combobox],[role=listbox],[role=slider]");
- let ev={key:e.key,ctrlKey:e.ctrlKey,metaKey:e.metaKey,altKey:e.altKey,shiftKey:e.shiftKey,repeat:e.repeat,defaultPrevented:e.defaultPrevented,isComposing:e.isComposing,altGraph:e.getModifierState?.("AltGraph"),modal:!!doc.querySelector("dialog[open]"),editable:editable&&!choice,button,nativeInteractive,multiline:tag==="TEXTAREA"||!!t.closest?.("[contenteditable]:not([contenteditable=false])"),answerText:textAnswer,gridText,choiceCount:ctx.view()==="exam"?main().querySelectorAll("[data-choice]:not(:disabled)").length:0};
+ let ev={key:e.key,ctrlKey:e.ctrlKey,metaKey:e.metaKey,altKey:e.altKey,shiftKey:e.shiftKey,repeat:e.repeat,defaultPrevented:e.defaultPrevented,isComposing:e.isComposing,altGraph:e.getModifierState?.("AltGraph"),modal:!!doc.querySelector("dialog[open]"),editable:editable&&!choice,button,nativeInteractive,multiline:tag==="TEXTAREA"||!!t.closest?.("[contenteditable]:not([contenteditable=false])"),answerText:textAnswer||choice,gridText,choiceCount:ctx.view()==="exam"?main().querySelectorAll("[data-choice]:not(:disabled)").length:0};
  // Native radio/checkbox interaction stays intact; number shortcuts alone may select other options.
- if(choice&&!/^[1-9]$/.test(e.key)&&!((e.ctrlKey||e.metaKey)&&e.key==="Enter"))ev.editable=true;
+ if(choice&&!/^[1-9]$/.test(e.key)&&e.key!=="Enter")ev.editable=true;
  let a=interpret(ev,{view:ctx.view(),enabled,prefix});
  if(prefix&&a!=="prefix"&&!a?.startsWith("route:"))clearPrefix();
  if(a&&execute(a,t)){e.preventDefault();}
