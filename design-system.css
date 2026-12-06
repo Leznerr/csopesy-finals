@@ -391,3 +391,21 @@ body[data-view=academy] .ac-nav select{margin:0;min-height:40px}
  .question-panel .question-actions button{font-size:11px;padding-inline:7px}
  .question-panel .question-actions [data-action="clear-answer"]{font-size:11px}
 }
+
+/* The next-action surface uses real study state, not decorative metrics. */
+.focus-start>div:first-child{flex:1;min-width:0}
+.home-last{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 24px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.home-last b{color:var(--text);font-weight:500;min-width:0;overflow-wrap:anywhere}
+.home-last button{margin-left:auto}
+.progress-backup{margin-top:14px}
+.progress-backup .actions{margin-top:8px}
+.active-banner .actions button:not(.primary){font-size:12px}
+body[data-view=exam] .ace-key-exam-help{display:none}
+@media(max-width:780px){
+ body[data-view=exam] .ace-key-exam-help{display:inline-flex}
+ body[data-view=exam] .ace-key-hint{display:none}
+ .home-last{gap:8px;margin-bottom:18px}
+ .home-last b{flex:1}
+ .home-last button{margin-left:0}
+ .focus-start>div:first-child{flex:none}
+}
