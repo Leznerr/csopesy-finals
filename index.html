@@ -94,7 +94,7 @@ kbd{font:600 11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;display:inl
 /* v2.2 — focus-first interaction and consistent component finishing.
    Scoped to the existing views; data, scoring and persistence are untouched. */
 :root{--ui-radius:10px;--ui-space:16px;--rail-width:224px}
-body{font-feature-settings:"tnum" 0;-webkit-font-smoothing:antialiased}
+body{-webkit-font-smoothing:antialiased}
 main{min-width:0;max-width:1140px}
 body:not([data-view=exam]) main{padding-top:28px}
 body[data-view=home] main{max-width:900px}
@@ -165,8 +165,8 @@ body[data-view=academy] .ac-scroll{border:1px solid var(--line);border-radius:8p
 body[data-view=academy] .ac-table th,body[data-view=academy] .ac-table td{font-size:13px}
 body[data-view=academy] .ac-table th:first-child{position:sticky;left:0;z-index:1;background:var(--panel2)}
 body[data-view=academy] .ac-answers input{min-height:44px}
-body[data-view=academy] .ac-content button[data-ac=check]:not(:disabled),body[data-view=academy] .ac-content button[data-ac=next]:not(:disabled),body[data-view=academy] .ac-content button[data-ac=fresh]:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--ink)}
-body[data-view=academy] .ac-content button[data-ac=fresh]:hover,body[data-view=academy] .ac-content button[data-ac=check]:hover,body[data-view=academy] .ac-content button[data-ac=next]:hover{filter:brightness(.95)}
+body[data-view=academy] .ac-content button.primary:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--ink)}
+body[data-view=academy] .ac-content button.primary:hover:not(:disabled){filter:brightness(.95)}
 body[data-view=academy] .ac-bytes .ac-hot{background:var(--soft);outline:1px solid var(--accent);outline-offset:-1px}
 body[data-view=academy] .ac-step input{accent-color:var(--accent)}
 dialog[open],dialog[open]::backdrop,.menu-open .app-header nav,.menu-open .rail-foot,#navigator-content.map-open{animation:none}
@@ -587,4 +587,4 @@ window.ACEKeyboardContext={
 document.addEventListener('toggle',e=>{let d=e.target;if(d.tagName==='DETAILS'&&d.open){for(let child of d.children)if(child.tagName!=='SUMMARY')animateEntry(child,0,4,170);}},true);
 document.addEventListener('change',e=>{let t=e.target;if(view==='exam'&&t.dataset.cell!==undefined){let cell=t.closest('td');if(cell&&motionOK()&&cell.animate)cell.animate([{backgroundColor:'var(--soft)'},{backgroundColor:'transparent'}],{duration:380,easing:'ease-out'});}});
 setInterval(tick,500);render();routeTrail=[capture()];routeIndex=0;historyMark(true);
-</script><script src="academy.js?v=2.0"></script><script src="keyboard.js?v=2.1.1"></script></body></html>
+</script><script src="academy.js?v=2.2"></script><script src="keyboard.js?v=2.1.1"></script></body></html>
