@@ -34,3 +34,10 @@ This is a browser-based visual and functional refinement, not a claim of native 
 - Added fixed, explicitly illustrative worked-example sequences for non-simulator topics across processes, synchronization, deadlocks, memory, virtual memory, program analysis and permissions. Existing generated exercises remain separate and original reference examples stay available in a disclosure.
 - Each stage shows the current decision, state, relevant quantities and calculation, with explicit text labels and a final rule/trap recap. Examples never render in independent practice. Saved step clamping covers lesson and simulator modes without changing the storage schema.
 - These are teaching illustrations, not a replacement engine; independent scoring and question generation remain unchanged. Browser QA and accessibility verification still required.
+
+
+### Cognitive Motion III — study shell and retrieval
+- Home evidence uses actual first-pass results and unresolved mistakes, never fabricated activity. Semantic navigation icons, saved attempt progress, and exam-completion progress keep assessment state explicit.
+- Feedback separates grade, submitted response (or missed grid rows), expected value and original rationale; no inferred misconception claims. Results show first-pass evidence separately from corrected score.
+- Optional typed prediction is ephemeral, self-assessed and only available in staged worked examples. Hints use the existing lesson steps only in guided practice; independent practice and reserved assessments remain unchanged.
+- Version/cache labels bumped to 3.1 on this candidate. Browser validation and screenshot review still required before release.
