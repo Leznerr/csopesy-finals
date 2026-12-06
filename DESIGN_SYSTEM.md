@@ -1,0 +1,23 @@
+# Quiet Precision — v3.0
+
+## Design principles
+- Neutral charcoal/gray surfaces in dark mode and neutral white/gray surfaces in light mode; green is reserved for meaningful states and primary actions.
+- One dominant action in an assessment context. Resume an existing attempt first; otherwise recommend mistake review, missed computational topics, or quick practice from actual local study state.
+- Preserve keyboard and touch navigation, existing labels, source attribution, exam timing, all question and computation functionality, and storage keys.
+- Use progressive disclosure for Academy methods/traps and backup utilities. Secondary learning tools remain in the Study library.
+- Shared stylesheet owns semantic tokens, reusable control appearance, and specialized worksheet layouts. Remove obsolete layouts identified as absent from current source; retain specialized and compatibility selectors where removal is not proven safe.
+
+## Verification evidence
+Candidate cb4c19c213e614923d3e640e3ee9adbc726b95d2, based on production a2a672d8c330b91c0657ea8a2f77643925a20fdc.
+- Exact embedded bank and two scoring/generation script contents unchanged. Academy computation engine and progress module unchanged.
+- Five inline style blocks and Academy's runtime stylesheet consolidated; 10 legacy token declarations and 281 obsolete rules removed, with 8 unused selectors pruned from mixed rules.
+- Chromium 18 non-exam routes, including actual results, × 2 themes × 3 viewport widths (360, 390, 1440): 108 checks; no page-level horizontal overflow or route failures observed.
+- Isolated practice answer selection with keyboard, checking/continuation, saved attempt and Academy answer reload, completed a 10-record practice round, result and Home history link shown.
+- Eight actual assessment launch controls exercised at 390px (topic, Carbon Copy, comprehensive, custom, midterm, extended, practice, lab); all opened valid assessment state without page-level overflow. ACE setup inspected; held-out forms were not consumed.
+- Progress tests: 10 sync decisions, 5 backup/canonicalization checks, 6 invalid input cases.
+- Academy selfTest: 18 named checks and 2,400 scheduling + 1,200 paging invariant checks.
+- Inspected desktop and mobile screenshots of Home, Academy, assessment workspace. CSS is external and browser loaded it successfully.
+- Earlier reload testing session temporarily lost its local HTTP server; restarting the server retained the isolated saved data. A direct finish test encountered the expected confirmation gate; actual Finish round action successfully completed the fully answered attempt.
+
+## Scope and release limitations
+This is a browser-based visual and functional refinement, not a claim of native App Store certification, exhaustive coverage of every generated question state, or zero possible visual debt. No formal full WCAG audit or multi-device physical hardware test was run. Authenticated email and cross-device sync acceptance remains a separate owner test; v3.0 does not change cloud logic or data. Keep existing browser storage and use the same email on devices.
