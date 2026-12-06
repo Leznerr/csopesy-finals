@@ -48,3 +48,14 @@ This is a browser-based visual and functional refinement, not a claim of native 
 - Screenshot inspection of Home and Academy led to a compact mobile intro, preserving rules and guided/independent evidence in accessible disclosures. At 390×844, address walkthrough top moved from 834px to 632px (202px improvement); 108/108 final-step topic/theme overflow checks passed.
 - Settled-state axe scan identified light-mode Study library summary contrast of 4.28:1 caused by opacity; removed opacity. Semantic text token contrasts on flat theme surfaces measured minimum 4.68 light / 6.15 dark before this fix. Transition-time scans are not representative of settled states; rerun after animations settle.
 - Isolated guided 10-question assessment submitted with correct 3/10 first-pass summary, 10/10 completed fields and history entry; save/resume preserved attempt ID and answers. Reduced motion yielded zero workspace animations. Local navigation timing is diagnostic only, not field Core Web Vitals. No authenticated sync or physical-device acceptance performed.
+
+
+## Cognitive Feedback v3.2 (candidate)
+- Compact outcome and core explanation; original option letters, explicit selected/expected status, progressive disclosure, deduplicated identical correct rationale. Generic fallback explicitly identifies absent distractor rationales.
+- Narrow source-anchor/question-ID learning aids use the course's scheduler, RR, semaphore, fragmentation, paging and replacement lecture material; no invented distractor explanations. Other items retain original explanations. Contiguous CPU trace strings are rendered as labeled execution intervals when parsing succeeds.
+- Optional recall opens a native modal with the answer hidden until requested; no score, progress or mastery changes. Grid questions retain individual-cell grading and existing worksheet feedback. Existing mistake-round and delayed mastery mechanisms remain unchanged.
+- Question bank and core grading engines untouched. No claim of universal custom diagrams or empirically verified retention improvement. Candidate requires browser and accessibility QA before release.
+
+- Added optional verbatim related-method disclosures from existing lesson cards at exact matching anchors, excluding broad MID and QUIZ6.3 anchors. Scenario recall retains the original context. Mobile flow diagrams use compact numbered rows. The semaphore aid compares the two operations rather than suggesting they always occur sequentially.
+
+- Final browser QA: complete 10-question guided round, 32/32 answer fields; 4/32 first-pass score and history/results confirmed. Ten representative component/theme scans showed zero detected violations. Recall dialog opens, reveals on request, restores focus on Escape, fits 390px viewport; manual theme text/placeholder review led to a contrast fix. No new persistent learning state.
