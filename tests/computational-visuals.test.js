@@ -9,3 +9,5 @@ test("generated solution requires exact record match",()=>{const q={id:"G3:addre
 
 test("Gantt and fixed numerical solutions have release-independent rendering",()=>{const q={id:"LAB-NUM1",prompt:"Amdahl: serial fraction 0.25, 3 processors. Compute speedup.",answer:2,type:"number"};assert.match(v.solution(q),/1 ÷ 0.5 = 2 times/);assert.equal(v.solution({...q,answer:3}),"");});
 test("pre-answer sequence does not depend on grading data",()=>{const q={id:"G3:fifo:1:0",type:"grid",prompt:"Trace",context:"Reference string: 1, 2, 3.",answer:[2],explanation:"Secret"};assert.match(v.given(q),/Reference sequence/);assert.equal(v.given(q),v.given({...q,answer:[9],explanation:"Changed"}));});
+
+test("fixed scalar walkthrough rejects a mismatched key",()=>{const q={id:"MOCK-58",type:"number",prompt:"100 ns memory, 6 ms total fault service, p=0.0005; EAT in ns?",answer:3099.95};assert.match(v.solution(q),/99.95 \+ 3000 = 3099.95/);assert.equal(v.solution({...q,answer:0}),"");});

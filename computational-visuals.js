@@ -32,6 +32,36 @@ function givenSupplement(q){
  if(fragments.length>=2)return '<div class="vc-facts" aria-label="Given parameters">'+fragments.map(x=>'<span><b>'+esc(x)+'</b></span>').join("")+'</div>';
  return "";
 }
+function generatedGiven(q,gen=root.ACEGen){
+ if(!gen||!q.id)return "";
+ const id=gen.parseId(q.id);if(!id)return "";
+ let b,record;try{b=gen.generate(id.kind,id.seed);record=b.records[id.index];}catch{return "";}
+ if(!record||record.prompt!==q.prompt||record.context!==q.context||JSON.stringify(record.rows)!==JSON.stringify(q.rows)||JSON.stringify(record.columns)!==JSON.stringify(q.columns))return "";
+ const s=b.spec,k=b.kind,c=String(q.context??""),facts=(pairs)=>'<div class="vc-facts">'+pairs.map(([label,value])=>'<span><small>'+esc(label)+'</small><b>'+esc(value)+'</b></span>').join("")+'</div>';
+ const seq=(label,values)=>'<div class="vc-input-sequence"><h4>'+esc(label)+'</h4><div class="vc-sequence">'+values.map((v,i)=>'<span><small>'+i+'</small><code>'+esc(v)+'</code></span>').join("")+'</div></div>';
+ let body="";
+ if(Array.isArray(s.p)){
+  const lines=c.split("\n"),head=lines[0].split(" | "),rows=[];let i=1;
+  while(i<lines.length&&/^P\d+ \| /.test(lines[i])){const cells=lines[i].split(" | ");if(cells.length!==head.length)return "";rows.push(cells);i++;}
+  if(!rows.length)return "";
+  body=table(head,rows,"Process data")+(i<lines.length?'<div class="vc-rules">'+esc(lines.slice(i).join("\n"))+'</div>':"");
+  if(s.frames)body+=seq("Initial free-frame queue",s.frames);
+  return '<section class="vc-given" aria-label="Given data">'+body+'</section>';
+ }
+ if(k==="allocation")body=seq("Holes in address order (KB)",s.holes)+seq("Request sizes (KB)",s.requests)+facts([["Fit policy",s.alg+"-fit"]]);
+ else if(k==="address")body=facts([["Page size",s.pageSize+" bytes"]])+table(["Page","Frame"],s.table.map((v,i)=>[i,v]),"Page table")+seq("Logical addresses",s.addresses);
+ else if(k==="tlb")body=facts([["Hit rate",Math.round(s.h*100)+"%"],["TLB lookup",s.t+" ns"],["Memory access",s.m+" ns"]]);
+ else if(k==="demand")body=facts([["Fault probability",s.p.toFixed(5)],["Normal path",s.normal+" ns"],["Fault path",s.fault+" ns"]]);
+ else if(k==="frames"||k==="priorityframes")body=facts([["Available frames",s.m]])+table(["Process",k==="frames"?"Pages":"Weight"],s.sizes.map((v,i)=>["P"+(i+1),v]),"Allocation inputs");
+ else if(["fifo","lru","opt"].includes(k))body=facts([["Replacement policy",k.toUpperCase()],["Physical frames",s.n]])+seq("Reference sequence · left to right",s.refs);
+ else if(k==="working")body=facts([["Window Δ",s.window]])+seq("Reference sequence · left to right",s.refs);
+ else if(k==="fragment")body=facts([["Page size",s.pageSize+" bytes"]])+table(["Process","Size (bytes)"],s.sizes.map((v,i)=>["P"+(i+1),v]),"Process sizes");
+ else if(k==="sem")body=facts([["Initial count",s.initial]])+table(["Step","Actor","Operation"],s.events.map((e,i)=>[i+1,...e]),"Operation order");
+ else if(k==="mutex")body=table(["Step","Actor","Operation"],s.events.map((e,i)=>[i+1,...e]),"Operation order");
+ else if(k==="rag")body=table(["Resource","Current owner"],s.owners.map((v,i)=>["R"+(i+1),"P"+(v+1)]),"Resource ownership")+table(["Process","Requested resource"],s.requests.map((v,i)=>["P"+(i+1),v===null?"None":"R"+(v+1)]),"Requests");
+ if(!body)return "";
+ return '<section class="vc-given" aria-label="Given data">'+body+(c?'<div class="vc-rules">'+esc(c)+'</div>':"")+'</section>';
+}
 function given(q){
  const p=pcb(q);
  if(p)return '<section class="vc-given" aria-label="PCB input data"><p>Extract each field from the memory dump. Enter unsigned decimal values.</p><div class="vc-facts"><span><small>Byte order</small><b>'+esc(p.endian)+'-endian</b></span><span><small>Layout</small><b>Packed · no padding</b></span><span><small>Answer format</small><b>Decimal</b></span></div><h4>Memory dump · increasing byte offsets</h4><div class="vc-fields">'+p.fields.map((f,i)=>'<div class="vc-field vc-tone-'+i%4+'"><div><b>'+esc(f.name)+'</b><small>'+f.width+' bytes · offsets '+f.offset+'–'+(f.offset+f.width-1)+'</small></div>'+bytesMarkup(f.bytes)+'</div>').join("")+'</div><details class="vc-original"><summary>Original question data</summary><p>'+esc(q.prompt)+'</p>'+(q.context?'<pre>'+esc(q.context)+'</pre>':"")+'</details></section>';
@@ -39,7 +69,7 @@ function given(q){
  const lines=String(q.context??"").split("\n"),header=lines.findIndex(l=>/^(Process \| Allocation \| (Max|Outstanding request)|Segment \| Base \| Limit)$/.test(l));
  if(header>=0){const heads=lines[header].split(" | "),rows=[];let i=header+1;while(i<lines.length&&/^(P\d+|\d+) \| /.test(lines[i])){let row=lines[i].split(" | ");if(row.length!==heads.length)return "";rows.push(row);i++;}
  if(rows.length)return '<section class="vc-given" aria-label="Given data">'+(header?'<p>'+esc(lines.slice(0,header).join("\n"))+'</p>':"")+table(heads,rows,"Given matrix")+(i<lines.length?'<p class="vc-rules">'+esc(lines.slice(i).join("\n"))+'</p>':"")+'</section>';}
- if(/^Process \| Arrival \| Burst/m.test(String(q.context??"")))return "";const extra=givenSupplement(q);return extra?'<section class="vc-given" aria-label="Given data">'+extra+(q.context?'<div class="vc-rules">'+esc(q.context)+'</div>':"")+'</section>':"";
+ const generatedInput=generatedGiven(q);if(generatedInput)return generatedInput;if(/^Process \| Arrival \| Burst/m.test(String(q.context??"")))return "";const extra=givenSupplement(q);return extra?'<section class="vc-given" aria-label="Given data">'+extra+(q.context?'<div class="vc-rules">'+esc(q.context)+'</div>':"")+'</section>':"";
 }
 function gantt(timeline){
  if(!Array.isArray(timeline)||!timeline.length)return "";
@@ -141,6 +171,21 @@ function extraFixed(q,C){
  if(scalar&&scalar[0]===p&&eq(scalar[1],q.answer))return {kind:"scalar",spec:{},result:scalar[2]};
  return null;
 }
+function victimReason(k,s,r,i){
+ if(r.hits[i])return "Already resident; no eviction";
+ if(r.victims[i]===null)return "Use first free slot";
+ const before=r.states[i-1],victim=r.victims[i];
+ if(k==="opt"){const next=before.map(v=>{const n=s.refs.indexOf(v,i+1);return v+": "+(n<0?"never":n);});return "Next use — "+next.join(", ")+"; evict "+victim;}
+ if(k==="lru"){const last=before.map(v=>v+": "+s.refs.slice(0,i).lastIndexOf(v));return "Last access — "+last.join(", ")+"; evict "+victim;}
+ const loaded=before.map((v,slot)=>{let t=i-1;while(t>0&&r.states[t-1][slot]===v)t--;return v+": "+t;});return "Loaded at — "+loaded.join(", ")+"; evict "+victim;
+}
+function schedulingDecisions(timeline,processes,ready){
+ const rem=Object.fromEntries(processes.map(p=>[p.id,p.bt]));
+ return timeline.map((slot,t)=>{const running=(Array.isArray(slot)?slot:[slot]).filter(x=>x&&x!=="0"&&x!=="Idle");
+ const arrivals=processes.filter(p=>p.at===t).map(p=>p.id),eligible=processes.filter(p=>p.at<=t&&rem[p.id]>0).map(p=>p.id+":"+rem[p.id]);
+ for(const x of running)rem[x]--;const completed=running.filter(x=>rem[x]===0);
+ return [t,arrivals.join(", ")||"—",eligible.join(" · ")||"—",running.join(", ")||"Idle",ready?.[t]?.join(", ")||"—",completed.join(", ")||"—"];});
+}
 function solution(q,gen=root.ACEGen){
  const p=pcb(q);if(p)return pcbSolution(q,p);
  let b=generated(q,gen);if(!b){try{b=fixedBundle(q,root.ACECompute)||extraFixed(q,root.ACECompute)}catch{return "";}}if(!b)return "";
@@ -148,7 +193,7 @@ function solution(q,gen=root.ACEGen){
  const add=(t,html)=>parts.push(step(parts.length+1,t,html));
  if(k==="scalar"){for(const [t,v] of r)add(t,para(v));}else if(k==="compare-schedule"){for(const run of r){const label=run.k==="sjf"?"Nonpreemptive SJF":"Preemptive priority";add(label+" — execution timeline",gantt(run.r.timeline));add(label+" — completion and waiting time",table(["Process","CT","TAT = CT − AT","WT = TAT − BT"],run.r.metrics.map(m=>{const p=s.p.find(x=>x.id===m.id);return [m.id,m.ct,m.ct+" − "+p.at+" = "+m.tat,m.tat+" − "+p.bt+" = "+m.wt];}),label));add(label+" — average waiting time",para("("+run.r.metrics.map(m=>m.wt).join(" + ")+") ÷ "+s.p.length+" = "+fmt(run.r.metrics.reduce((a,m)=>a+m.wt,0)/s.p.length)));}}else if(r.metrics&&s.p){
   const swapping=Array.isArray(r.trace), timeline=r.timeline||r.cpu;
-  add("Read the scheduling rules",para("Use the arrival times, burst times and the exact policy given in the question. Process arrivals and scheduling events in the stated order."));
+  const rules={fcfs:"FCFS: run the earliest-arrived ready job to completion.",sjf:"Nonpreemptive SJF: when idle, select the ready job with smallest burst and run it to completion.",srtf:"SRTF: select the shortest remaining ready job; preempt only on strict improvement.",prio:"Nonpreemptive priority: select the smallest numeric priority when idle, then run to completion.",pprio:"Preemptive priority: a strictly higher priority (smaller number) preempts the incumbent.",rr:"Round Robin: run the front of the FIFO queue for at most "+s.q+" units, admitting arrivals before expired-job requeue.",prr:"Priority Round Robin: highest-priority eligible queue first; rotate within a class.",mlq:"Multilevel queue: use fixed classes and their stated scheduling policies.",mlfq:"Multilevel feedback queue: all jobs begin at Q0 and demote on quantum expiration according to the given rules.",multi:"Global SRTF: choose the two eligible jobs with shortest remaining bursts and preserve selected core assignments.",multifcfs:"Two-core FCFS: preserve active jobs; fill idle cores in arrival order."};add("Read the scheduling rules",para(rules[k]||"Use the arrival times, burst times and exact policy given in the question. Process scheduling events in the stated order."));
   if(swapping){
    const limit=String(q.prompt).match(/at t=(\d+)/),trace=limit?r.trace.slice(0,Number(limit[1])+1):r.trace;
    add("Track each memory snapshot",table(["Time","CPU","Resident frames","Backing store","Free queue"],trace.map((x,i)=>[i,x.cpu||"Idle",Object.entries(x.resident).map(([p,f])=>p+": "+vec(f)).join("; ")||"Empty",Object.entries(x.backing).map(([n,p])=>n+": "+p).join("; ")||"Empty",vec(x.free)]),"After events, before execution"));
@@ -156,13 +201,13 @@ function solution(q,gen=root.ACEGen){
   }else if(timeline){
    const n=Array.isArray(timeline[0])?timeline[0].length:1;
    add("Trace execution one interval at a time",gantt(timeline)+table(["Interval",...Array.from({length:n},(_,i)=>"CPU "+i)],timeline.map((v,i)=>[i+"–"+(i+1),...(Array.isArray(v)?v:[v]).map(x=>x===null||x==="0"||x===0?"Idle":x)]),"Half-open execution intervals"));
-   if(k==="rr"&&r.ready)add("Read the ready queue",table(["Time","Running","Ready queue (front → back)"],r.ready.map((v,i)=>[i,timeline[i],list(v)||"Empty"]),"After dispatch, excluding the running process"));
+   if(r.ready||Array.isArray(timeline[0]))add("Track arrivals, remaining bursts and completions",table(["Time","Arrivals","Eligible jobs : remaining before dispatch","Running","Ready queue (after dispatch)","Finishes at t+1"],schedulingDecisions(timeline,s.p,r.ready),"Decision evidence; use the stated policy and tie rules"));
   }
   add("Calculate individual metrics",table(["Process","AT","BT","ST","CT","TAT = CT − AT","WT = TAT − BT","RT = ST − AT"],r.metrics.map(m=>{const p=s.p.find(x=>x.id===m.id);return [m.id,p.at,p.bt,m.st,m.ct,m.ct+" − "+p.at+" = "+m.tat,m.tat+" − "+p.bt+" = "+m.wt,m.st+" − "+p.at+" = "+m.rt];}),swapping?"Waiting includes all non-running time":"CPU-only scheduling metrics"));
   if(/average/i.test(q.prompt))add("Calculate the mean",table(["Metric","Sum ÷ process count","Result"],["tat","wt","rt"].map(f=>{let v=r.metrics.map(m=>m[f]);return [f.toUpperCase(),"("+v.join(" + ")+") ÷ "+v.length,fmt(v.reduce((a,b)=>a+b,0)/v.length)];}),"Arithmetic mean; round as requested"));
  }else if(["fifo","lru","opt"].includes(k)){
   add("Select the replacement rule",para({fifo:"FIFO: replace the earliest-loaded resident page. Hits do not change insertion order.",lru:"LRU: replace the resident page whose last access is oldest. Hits refresh recency.",opt:"OPT: replace the page used farthest in the future, or never used again."}[k]+" Use the stated free-slot and tie rules."));
-  add("Follow the reference string",table(["Step","Reference","Before","Decision","After"],r.states.map((v,i)=>[i,s.refs[i],vec((i?r.states[i-1]:Array(s.n).fill(null)).map(x=>x??"Free")),r.hits[i]?"Hit":r.victims[i]===null?"Fault · free slot":"Fault · evict "+r.victims[i],vec(v.map(x=>x??"Free"))]),"One reference per step"));
+  add("Follow the reference string",table(["Step","Reference","Before","Decision","Why","After"],r.states.map((v,i)=>[i,s.refs[i],vec((i?r.states[i-1]:Array(s.n).fill(null)).map(x=>x??"Free")),r.hits[i]?"Hit":r.victims[i]===null?"Fault · free slot":"Fault · evict "+r.victims[i],victimReason(k,s,r,i),vec(v.map(x=>x??"Free"))]),"One reference per step"));
   add("Count the faults",para(r.hits.map(h=>h?"H":"F").join(" · ")+" → "+r.faults+" page faults; "+(s.refs.length-r.faults)+" hits."));if(/hit ratio/i.test(q.prompt))add("Calculate the hit ratio",para((s.refs.length-r.faults)+" ÷ "+s.refs.length+" × 100 = "+(100*(s.refs.length-r.faults)/s.refs.length).toFixed(1)+"%."));
  }else if(k==="address"){
   add("Split the logical address",para("Page = floor(address ÷ page size); offset = address mod page size. Page size = "+s.pageSize+" bytes."));
