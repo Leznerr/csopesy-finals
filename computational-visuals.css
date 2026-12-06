@@ -1,0 +1,31 @@
+
+/* Visual computational workspaces; scoped to the presentation layer. */
+.vc-given,.vc-solution{margin:1rem 0;min-width:0}
+.vc-given h4,.vc-solution h4{margin:.85rem 0 .55rem;font-size:1rem;font-weight:650}
+.vc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.5rem;margin:.8rem 0}
+.vc-facts>span{display:grid;gap:.25rem;padding:.6rem .75rem;border:1px solid var(--line,#8885);border-radius:.5rem}
+.vc-facts small,.vc-field small,.vc-transform small,.vc-decode h5 small{display:block;color:var(--muted,#888);font-size:.78rem;font-weight:400}
+.vc-fields,.vc-decodes{display:grid;gap:.55rem}
+.vc-tone-0{--vc-accent:#7999f1}.vc-tone-1{--vc-accent:#ad8de1}.vc-tone-2{--vc-accent:#38a994}.vc-tone-3{--vc-accent:#cd9b51}
+.vc-field,.vc-decode{border:1px solid var(--line,#8885);border-inline-start:3px solid var(--vc-accent);border-radius:.5rem;padding:.7rem;min-width:0}
+.vc-field{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.vc-field b,.vc-decode h5{font-size:.9rem}
+.vc-bytes{display:inline-flex;gap:.3rem;flex-wrap:wrap}
+.vc-bytes code{font-family:var(--ct-mono,"IBM Plex Mono",monospace);font-size:1rem;font-variant-numeric:tabular-nums;display:inline-grid;place-items:center;min-width:2.05rem;padding:.32rem;border:1px solid var(--vc-accent);border-radius:.32rem;background:color-mix(in srgb,var(--vc-accent) 11%,transparent);color:inherit}
+.vc-original{margin-top:.6rem;font-size:.82rem}.vc-original pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.vc-rules{white-space:pre-wrap}
+.vc-step{display:grid;grid-template-columns:1.8rem minmax(0,1fr);gap:.65rem;margin:.8rem 0}
+.vc-number{display:grid;place-items:center;align-self:start;border:1px solid var(--line,#8887);border-radius:50%;height:1.8rem;font-size:.84rem;font-weight:650}
+.vc-step h5,.vc-decode h5{margin:.15rem 0 .4rem;font-size:.95rem;line-height:1.4}
+.vc-step p{margin:.3rem 0;overflow-wrap:anywhere}
+.vc-transform{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin:.55rem 0}
+.vc-transform>div{min-width:0;display:grid;gap:.25rem}
+.vc-formula{display:block;margin:.6rem 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vc-scroll{max-width:100%;overflow:auto;margin:.45rem 0}
+.vc-table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.vc-table caption{text-align:left;font-weight:600;padding:.35rem 0}
+.vc-table td,.vc-table th{padding:.5rem .55rem;border-bottom:1px solid var(--line,#8885);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.vc-table thead th{font-size:.78rem;color:var(--muted,#888)}
+.vc-final{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 0;padding:.6rem;border-top:1px solid var(--line,#8885);font-variant-numeric:tabular-nums}
+.vc-final strong{font-size:1.2rem}
+@media(max-width:480px){.vc-step{grid-template-columns:1.5rem minmax(0,1fr);gap:.45rem}.vc-number{width:1.5rem;height:1.5rem}.vc-field{align-items:flex-start}.vc-facts{grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))}}
