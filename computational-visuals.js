@@ -20,6 +20,18 @@ function pcb(q){
 function table(headers,rows,label){return '<div class="vc-scroll" tabindex="0" role="region" aria-label="'+esc(label)+'"><table class="vc-table"><caption>'+esc(label)+'</caption><thead><tr>'+headers.map(x=>'<th scope="col">'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>i?'<td>'+esc(x)+'</td>':'<th scope="row">'+esc(x)+'</th>').join("")+'</tr>').join("")+'</tbody></table></div>';}
 function bytesMarkup(bytes){return '<span class="vc-bytes">'+bytes.map(b=>'<code>'+hex(b)+'</code>').join("")+'</span>';}
 function title(q){return pcb(q)?"Decode a packed Process Control Block":q.prompt;}
+function givenSupplement(q){
+ const c=String(q.context??""),p=String(q.prompt??""),family=String(q.id??"").match(/^G3:([a-z]+):/)?.[1];
+ const ref=c.match(/(?:Reference string|References):?\s*([\d,\s]+)(?=[.;\n]|$)/i);
+ let refs=ref?ref[1].trim().split(/\s*,\s*/).filter(x=>/^\d+$/.test(x)):null;
+ if(!refs&&q.type==="grid"&&q.rows?.at(-1)==="Fault/Hit"&&/^(FIFO|LRU|OPT):/.test(p)&&q.columns?.every(v=>/^\d+$/.test(v)))refs=q.columns;
+ if(refs?.length)return '<div class="vc-input-sequence"><h4>Reference sequence · left to right</h4><div class="vc-sequence">'+refs.map((v,i)=>'<span><small>'+i+'</small><code>'+esc(v)+'</code></span>').join("")+'</div></div>';
+ // Exact data fragments from question text, displayed without calculating anything.
+ const fragments=[];
+ for(const m of (c||p).matchAll(/(?:page size\s+\d+\s+bytes|logical address\s+\d+|hit rate\s+\d+%|TLB\s+\d+\s+ns|memory\s+\d+\s+ns|(?:initial counting semaphore|initial value)\s*[:=]?\s*\d+|(?:initial free queue|initial FIFO|available)\s*:\s*\[?[\d, ]+\]?|window size\s*[:=]?\s*\d+|Δ\s*=\s*\d+|quantum\s+\d+|frames\s*=\s*\d+|total frames\s*[:=]?\s*\d+|buffer capacity\s+\d+)/gi)){const value=m[0].trim();if(!fragments.includes(value))fragments.push(value);}
+ if(fragments.length>=2)return '<div class="vc-facts" aria-label="Given parameters">'+fragments.map(x=>'<span><b>'+esc(x)+'</b></span>').join("")+'</div>';
+ return "";
+}
 function given(q){
  const p=pcb(q);
  if(p)return '<section class="vc-given" aria-label="PCB input data"><p>Extract each field from the memory dump. Enter unsigned decimal values.</p><div class="vc-facts"><span><small>Byte order</small><b>'+esc(p.endian)+'-endian</b></span><span><small>Layout</small><b>Packed · no padding</b></span><span><small>Answer format</small><b>Decimal</b></span></div><h4>Memory dump · increasing byte offsets</h4><div class="vc-fields">'+p.fields.map((f,i)=>'<div class="vc-field vc-tone-'+i%4+'"><div><b>'+esc(f.name)+'</b><small>'+f.width+' bytes · offsets '+f.offset+'–'+(f.offset+f.width-1)+'</small></div>'+bytesMarkup(f.bytes)+'</div>').join("")+'</div><details class="vc-original"><summary>Original question data</summary><p>'+esc(q.prompt)+'</p>'+(q.context?'<pre>'+esc(q.context)+'</pre>':"")+'</details></section>';
@@ -27,7 +39,13 @@ function given(q){
  const lines=String(q.context??"").split("\n"),header=lines.findIndex(l=>/^(Process \| Allocation \| (Max|Outstanding request)|Segment \| Base \| Limit)$/.test(l));
  if(header>=0){const heads=lines[header].split(" | "),rows=[];let i=header+1;while(i<lines.length&&/^(P\d+|\d+) \| /.test(lines[i])){let row=lines[i].split(" | ");if(row.length!==heads.length)return "";rows.push(row);i++;}
  if(rows.length)return '<section class="vc-given" aria-label="Given data">'+(header?'<p>'+esc(lines.slice(0,header).join("\n"))+'</p>':"")+table(heads,rows,"Given matrix")+(i<lines.length?'<p class="vc-rules">'+esc(lines.slice(i).join("\n"))+'</p>':"")+'</section>';}
- return "";
+ if(/^Process \| Arrival \| Burst/m.test(String(q.context??"")))return "";const extra=givenSupplement(q);return extra?'<section class="vc-given" aria-label="Given data">'+extra+(q.context?'<div class="vc-rules">'+esc(q.context)+'</div>':"")+'</section>':"";
+}
+function gantt(timeline){
+ if(!Array.isArray(timeline)||!timeline.length)return "";
+ const units=timeline.map(v=>Array.isArray(v)?v:[v]),n=units[0].length;
+ if(units.some(u=>u.length!==n))return "";
+ return '<div class="vc-scroll" tabindex="0" role="region" aria-label="CPU Gantt chart"><div class="vc-gantt" style="--vc-units:'+units.length+'"><div class="vc-gantt-axis"><span>Time</span>'+units.map((_,i)=>'<span>'+i+'</span>').join("")+'</div>'+Array.from({length:n},(_,core)=>{const runs=[];units.forEach((u,i)=>{const pid=String(u[core]??"0"),prev=runs.at(-1);if(prev?.pid===pid)prev.len++;else runs.push({pid,start:i,len:1});});return '<div class="vc-gantt-row"><span>CPU '+core+'</span>'+runs.map(x=>{const idle=x.pid==="0"||x.pid==="Idle",tone=/^P\d+$/.test(x.pid)?Number(x.pid.slice(1))%5:0;return '<div class="vc-run '+(idle?"vc-idle":"vc-pid-"+tone)+'" style="grid-column:'+(x.start+2)+' / span '+x.len+'" aria-label="'+esc(x.pid)+', time '+x.start+' to '+(x.start+x.len)+'"><b>'+esc(idle?"Idle":x.pid)+'</b><small>'+x.start+'–'+(x.start+x.len)+'</small></div>';}).join("")+'</div>';}).join("")+'</div></div>';
 }
 function step(n,title,body){return '<div class="vc-step"><span class="vc-number" aria-hidden="true">'+n+'</span><div><h5>'+esc(title)+'</h5>'+body+'</div></div>';}
 function para(s){return '<p>'+esc(s)+'</p>';}
@@ -80,21 +98,64 @@ function fixedBundle(q,C){
  if(q.id==="LAB-FRAME"&&p==="Proportional allocation, 24 frames, process sizes 10,20,30 pages; exact shares."){const sizes=[10,20,30],m=24,r=C.frames(sizes,m);if(same(r.proportional,q.answer))return {kind:"frames",spec:{sizes,m},result:r};}
  return null;
 }
+function extraFixed(q,C){
+ if(!q.id)return null;
+ const p=String(q.prompt??""),ctx=String(q.context??""),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>Number(a)===Number(b);
+ const proc=[...ctx.matchAll(/^(P\d+) \| (\d+) \| (\d+)(?: \| (\d+))?$/gm)].map(m=>({id:m[1],at:+m[2],bt:+m[3],pr:+(m[4]||1),need:4}));
+ if(/^MID-(20|21|26|27)$/.test(q.id)&&ctx.includes("Quantum 3. At simultaneous boundaries admit arrivals before requeue.")&&proc.length===4){
+  const r=C.scheduling(proc,"rr",3),m=r.metrics,mean=k=>m.reduce((a,x)=>a+x[k],0)/m.length;
+  const expected={"MID-20":m.find(x=>x.id==="P3").st,"MID-21":m.find(x=>x.id==="P4").ct,"MID-26":mean("tat"),"MID-27":mean("wt")}[q.id];
+  if(eq(expected,q.answer))return {kind:"rr",spec:{p:proc,alg:"rr",q:3},result:r};
+ }
+ if(q.id==="MOCK-G1"&&p==="Compute completion times and average waiting time for SJF and preemptive priority."&&proc.length===5&&ctx.includes("incumbent wins ties")){
+  const runs=["sjf","pprio"].map(k=>({k,r:C.scheduling(proc,k,2)}));
+  const expected=runs.flatMap(({r})=>[...r.metrics.map(m=>m.ct),r.metrics.reduce((a,m)=>a+m.wt,0)/proc.length]);if(same(expected,q.answer))return {kind:"compare-schedule",spec:{p:proc},result:runs};
+ }
+ if(q.id==="MOCK-G3"&&p==="Calculate TAT and WT for Part IV."&&proc.length===5&&ctx.includes("Two CPUs; preemptive priority.")){
+  let current=[null,null],t=0,rem=Object.fromEntries(proc.map(x=>[x.id,x.bt])),timeline=[],start={},ct={};
+  while(Object.keys(ct).length<proc.length&&t<200){
+   const selected=proc.filter(x=>x.at<=t&&rem[x.id]>0).sort((a,b)=>a.pr-b.pr||Number(!current.includes(a))-Number(!current.includes(b))||a.at-b.at||Number(a.id.slice(1))-Number(b.id.slice(1))).slice(0,2);
+   current=current.map(x=>selected.includes(x)?x:null);for(const x of selected)if(!current.includes(x))current[current.indexOf(null)]=x;
+   timeline.push(current.map(x=>x?.id||"0"));for(const x of current)if(x){start[x.id]??=t;if(--rem[x.id]===0)ct[x.id]=t+1;}t++;
+  }
+  const metrics=proc.map(x=>({id:x.id,st:start[x.id],ct:ct[x.id],tat:ct[x.id]-x.at,wt:ct[x.id]-x.at-x.bt,rt:start[x.id]-x.at}));
+  if(same(metrics.flatMap(m=>[m.tat,m.wt]),q.answer))return {kind:"fixed-scheduling",spec:{p:proc,alg:"multicore-priority"},result:{timeline,metrics}};
+ }
+ if(/^MOCK-(35|39)$/.test(q.id)&&ctx.includes("4 frames each;")&&ctx.includes("No swapping.")){
+  const m=ctx.match(/initial FIFO: ([\d, ]+)/);if(m){const frames=m[1].split(",").map(Number),r=C.swapping(proc,frames,"none"),first=r.trace.findIndex(z=>Object.hasOwn(z.resident,"P5")),expected=q.id==="MOCK-35"?first:r.ct.P1;if(eq(expected,q.answer))return {kind:"noswap",spec:{p:proc,frames,mode:"none"},result:r};}
+ }
+ if(/^MOCK-(61|62|64)$/.test(q.id)&&ctx.startsWith("Counting semaphore S=2, FIFO waiting queue.")){
+  const events=[...ctx.matchAll(/\b(P\d+) (wait|signal)\b/g)].map(m=>[m[1],m[2]]),initial=2,r=C.semaphore(initial,events),expected=q.id==="MOCK-61"?r[2]?.value:q.id==="MOCK-62"?r[3]?.queue.length:r[5]?.value;
+  if(eq(expected,q.answer))return {kind:"sem",spec:{initial,events},result:r};
+ }
+ const scalar={
+ "LAB-NUM1":["Amdahl: serial fraction 0.25, 3 processors. Compute speedup.",2,[["Separate serial and parallel work","S = 0.25; P = 1 − 0.25 = 0.75; N = 3."],["Substitute into Amdahl’s law","Speedup = 1 ÷ (S + P/N) = 1 ÷ (0.25 + 0.75/3)."],["Simplify","1 ÷ (0.25 + 0.25) = 1 ÷ 0.5 = 2 times."]]],
+ "LAB-NUM2":["A CPU-only job arrives at 2, finishes at 13 and has burst 6. Compute waiting time.",5,[["Find turnaround","TAT = CT − AT = 13 − 2 = 11."],["Subtract running time","WT = TAT − BT = 11 − 6 = 5."]]],
+ "LAB-NUM3":["Page size 512, logical address 1200. Compute the offset.",176,[["Divide by page size","1200 ÷ 512 = 2 with a remainder."],["Find the offset","1200 − (2 × 512) = 1200 − 1024 = 176 bytes."]]],
+ "LAB-NUM4":["Allocate 30 frames proportionally to processes of size 20 and 40. How many frames for the larger process?",20,[["Add process sizes","20 + 40 = 60."],["Compute the larger share","30 × (40 ÷ 60) = 20 frames."]]],
+ "LAB-NUM5":["A bounded buffer capacity 12 currently has 5 items. How many empty slots?",7,[["Identify capacity and occupancy","Capacity = 12; occupied = 5."],["Subtract occupied from capacity","Empty = 12 − 5 = 7 slots."]]],
+ "MOCK-55":["Base=2500, limit=1200; translate logical 1199.",3699,[["Check protection","0 ≤ 1199 < 1200, so the logical address is valid."],["Relocate","Physical = base + logical = 2500 + 1199 = 3699."]]],
+ "MOCK-57":["80 ns memory, 95% TLB hits, no TLB lookup time; EAT in ns?",84,[["Compute access paths","Hit = 80 ns. Miss = 2 × 80 = 160 ns."],["Convert probabilities","Hit = 0.95; miss = 0.05."],["Weight and add","0.95 × 80 + 0.05 × 160 = 76 + 8 = 84 ns."]]],
+ "MOCK-58":["100 ns memory, 6 ms total fault service, p=0.0005; EAT in ns?",3099.95,[["Use consistent units","6 ms = 6,000,000 ns. Fault probability = 0.0005."],["Compute weighted paths","Normal = (1 − 0.0005) × 100 = 99.95 ns. Fault = 0.0005 × 6,000,000 = 3000 ns."],["Add","99.95 + 3000 = 3099.95 ns."]]]
+ }[q.id];
+ if(scalar&&scalar[0]===p&&eq(scalar[1],q.answer))return {kind:"scalar",spec:{},result:scalar[2]};
+ return null;
+}
 function solution(q,gen=root.ACEGen){
  const p=pcb(q);if(p)return pcbSolution(q,p);
- let b=generated(q,gen);if(!b){try{b=fixedBundle(q,root.ACECompute)}catch{return "";}}if(!b)return "";
+ let b=generated(q,gen);if(!b){try{b=fixedBundle(q,root.ACECompute)||extraFixed(q,root.ACECompute)}catch{return "";}}if(!b)return "";
  const {kind:k,spec:s,result:r}=b;let parts=[];
  const add=(t,html)=>parts.push(step(parts.length+1,t,html));
- if(r.metrics&&s.p){
+ if(k==="scalar"){for(const [t,v] of r)add(t,para(v));}else if(k==="compare-schedule"){for(const run of r){const label=run.k==="sjf"?"Nonpreemptive SJF":"Preemptive priority";add(label+" — execution timeline",gantt(run.r.timeline));add(label+" — completion and waiting time",table(["Process","CT","TAT = CT − AT","WT = TAT − BT"],run.r.metrics.map(m=>{const p=s.p.find(x=>x.id===m.id);return [m.id,m.ct,m.ct+" − "+p.at+" = "+m.tat,m.tat+" − "+p.bt+" = "+m.wt];}),label));add(label+" — average waiting time",para("("+run.r.metrics.map(m=>m.wt).join(" + ")+") ÷ "+s.p.length+" = "+fmt(run.r.metrics.reduce((a,m)=>a+m.wt,0)/s.p.length)));}}else if(r.metrics&&s.p){
   const swapping=Array.isArray(r.trace), timeline=r.timeline||r.cpu;
   add("Read the scheduling rules",para("Use the arrival times, burst times and the exact policy given in the question. Process arrivals and scheduling events in the stated order."));
   if(swapping){
    const limit=String(q.prompt).match(/at t=(\d+)/),trace=limit?r.trace.slice(0,Number(limit[1])+1):r.trace;
    add("Track each memory snapshot",table(["Time","CPU","Resident frames","Backing store","Free queue"],trace.map((x,i)=>[i,x.cpu||"Idle",Object.entries(x.resident).map(([p,f])=>p+": "+vec(f)).join("; ")||"Empty",Object.entries(x.backing).map(([n,p])=>n+": "+p).join("; ")||"Empty",vec(x.free)]),"After events, before execution"));
-   if(/^Last allocated frames/.test(q.prompt))add("Read each process’s last allocation",table(["Process","Initial frames","Last frames"],s.p.map(p=>[p.id,vec(r.first[p.id]),vec(r.last[p.id])]),"Allocation order"));
+   if(q.id==="MOCK-35")add("Locate the first resident snapshot for P5",para("P5 first appears in resident memory at t = "+r.trace.findIndex(z=>Object.hasOwn(z.resident,"P5"))+"."));if(q.id==="MOCK-39")add("Find P1 completion",para("The last execution interval for P1 ends at t = "+r.ct.P1+"."));if(/^Last allocated frames/.test(q.prompt))add("Read each process’s last allocation",table(["Process","Initial frames","Last frames"],s.p.map(p=>[p.id,vec(r.first[p.id]),vec(r.last[p.id])]),"Allocation order"));
   }else if(timeline){
    const n=Array.isArray(timeline[0])?timeline[0].length:1;
-   add("Trace execution one interval at a time",table(["Interval",...Array.from({length:n},(_,i)=>"CPU "+i)],timeline.map((v,i)=>[i+"–"+(i+1),...(Array.isArray(v)?v:[v]).map(x=>x===null||x==="0"||x===0?"Idle":x)]),"Half-open execution intervals"));
+   add("Trace execution one interval at a time",gantt(timeline)+table(["Interval",...Array.from({length:n},(_,i)=>"CPU "+i)],timeline.map((v,i)=>[i+"–"+(i+1),...(Array.isArray(v)?v:[v]).map(x=>x===null||x==="0"||x===0?"Idle":x)]),"Half-open execution intervals"));
    if(k==="rr"&&r.ready)add("Read the ready queue",table(["Time","Running","Ready queue (front → back)"],r.ready.map((v,i)=>[i,timeline[i],list(v)||"Empty"]),"After dispatch, excluding the running process"));
   }
   add("Calculate individual metrics",table(["Process","AT","BT","ST","CT","TAT = CT − AT","WT = TAT − BT","RT = ST − AT"],r.metrics.map(m=>{const p=s.p.find(x=>x.id===m.id);return [m.id,p.at,p.bt,m.st,m.ct,m.ct+" − "+p.at+" = "+m.tat,m.tat+" − "+p.bt+" = "+m.wt,m.st+" − "+p.at+" = "+m.rt];}),swapping?"Waiting includes all non-running time":"CPU-only scheduling metrics"));
@@ -102,7 +163,7 @@ function solution(q,gen=root.ACEGen){
  }else if(["fifo","lru","opt"].includes(k)){
   add("Select the replacement rule",para({fifo:"FIFO: replace the earliest-loaded resident page. Hits do not change insertion order.",lru:"LRU: replace the resident page whose last access is oldest. Hits refresh recency.",opt:"OPT: replace the page used farthest in the future, or never used again."}[k]+" Use the stated free-slot and tie rules."));
   add("Follow the reference string",table(["Step","Reference","Before","Decision","After"],r.states.map((v,i)=>[i,s.refs[i],vec((i?r.states[i-1]:Array(s.n).fill(null)).map(x=>x??"Free")),r.hits[i]?"Hit":r.victims[i]===null?"Fault · free slot":"Fault · evict "+r.victims[i],vec(v.map(x=>x??"Free"))]),"One reference per step"));
-  add("Count the faults",para(r.hits.map(h=>h?"H":"F").join(" · ")+" → "+r.faults+" page faults."));
+  add("Count the faults",para(r.hits.map(h=>h?"H":"F").join(" · ")+" → "+r.faults+" page faults; "+(s.refs.length-r.faults)+" hits."));if(/hit ratio/i.test(q.prompt))add("Calculate the hit ratio",para((s.refs.length-r.faults)+" ÷ "+s.refs.length+" × 100 = "+(100*(s.refs.length-r.faults)/s.refs.length).toFixed(1)+"%."));
  }else if(k==="address"){
   add("Split the logical address",para("Page = floor(address ÷ page size); offset = address mod page size. Page size = "+s.pageSize+" bytes."));
   add("Look up the physical frame and preserve the offset",table(["Address","Page","Offset","Frame","Physical address"],r.map((a,i)=>[s.addresses[i], "floor("+s.addresses[i]+" / "+s.pageSize+") = "+a[0],s.addresses[i]+" mod "+s.pageSize+" = "+a[1],s.table[a[0]],s.table[a[0]]+" × "+s.pageSize+" + "+a[1]+" = "+a[2]]),"Translation"));
@@ -127,7 +188,7 @@ function solution(q,gen=root.ACEGen){
   add("Substitute each process size",table(["Process","Pages","Allocated bytes","Waste"],r.map((a,i)=>["P"+(i+1),"ceil("+s.sizes[i]+" / "+s.pageSize+") = "+a[0],a[0]+" × "+s.pageSize+" = "+a[0]*s.pageSize,a[0]*s.pageSize+" − "+s.sizes[i]+" = "+a[1]]),"Internal fragmentation"));
  }else if(k==="sem"){
   add("Start with the given count",para("S = "+s.initial+". Wait decrements; signal increments. In the specified negative-count model, block if the new count is negative; wake the oldest waiter if a signal produces S ≤ 0."));
-  add("Apply each operation in sequence",table(["Event","Before","Operation","After","Blocked queue","Wakes"],r.map((v,i)=>[s.events[i].join(" "),i?r[i-1].value:s.initial,s.events[i][1]==="wait"?"−1":"+1",v.value,list(v.queue)||"Empty",v.woke]),"Semaphore trace"));
+  add("Apply each operation in sequence",table(["Event","Before","Operation","After","Blocked queue","Wakes"],r.map((v,i)=>[s.events[i].join(" "),i?r[i-1].value:s.initial,s.events[i][1]==="wait"?"−1":"+1",v.value,list(v.queue)||"Empty",v.woke]),"Semaphore trace"));if(q.id==="MOCK-62")add("Count blocked processes",para("After P4 waits, the queue contains "+list(r[3].queue)+": "+r[3].queue.length+" blocked processes."));
  }else if(k==="mutex"){
   add("Start unlocked",para("Lock acquires if free, otherwise enqueue. Unlock transfers ownership to the first FIFO waiter or leaves it unlocked."));
   add("Trace each event",table(["Event","Owner after","FIFO waiters","Count"],r.map((v,i)=>[s.events[i].join(" "),v.owner,list(v.waiting)||"Empty",v.waiting.length]),"Mutex state"));
