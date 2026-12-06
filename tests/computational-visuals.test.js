@@ -11,3 +11,31 @@ test("Gantt and fixed numerical solutions have release-independent rendering",()
 test("pre-answer sequence does not depend on grading data",()=>{const q={id:"G3:fifo:1:0",type:"grid",prompt:"Trace",context:"Reference string: 1, 2, 3.",answer:[2],explanation:"Secret"};assert.match(v.given(q),/Reference sequence/);assert.equal(v.given(q),v.given({...q,answer:[9],explanation:"Changed"}));});
 
 test("fixed scalar walkthrough rejects a mismatched key",()=>{const q={id:"MOCK-58",type:"number",prompt:"100 ns memory, 6 ms total fault service, p=0.0005; EAT in ns?",answer:3099.95};assert.match(v.solution(q),/99.95 \+ 3000 = 3099.95/);assert.equal(v.solution({...q,answer:0}),"");});
+
+test("actual bank and seeded generated records retain full computational rendering and pre-answer isolation",()=>{
+ const fs=require("node:fs"),vm=require("node:vm");
+ const html=fs.readFileSync(require.resolve("../index.html"),"utf8");
+ const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+ const payload=scripts.find(s=>s[1].includes('id="ace-data"'));
+ const bank=JSON.parse(payload[2]).bank;
+ const model=scripts.find(s=>s[2].includes("Original ACE Phase 02–03 scoring"));
+ const generator=scripts.find(s=>s[2].includes("Pure deterministic classroom-model solvers"));
+ const root=vm.createContext({});
+ for(const source of [model[2],generator[2],fs.readFileSync(require.resolve("../computational-visuals.js"),"utf8"),fs.readFileSync(require.resolve("../feedback.js"),"utf8")])vm.runInContext(source,root);
+ const v=root.ACEVisual;
+ let fixed=0,generated=0;
+ for(const q of bank){if(q.type==="grid"||q.type==="number"){assert.ok(v.solution(q),q.id);fixed++;}assert.equal(v.given(q),v.given({...q,answer:"UNRELATED",explanation:"SECRET"}),q.id);}
+ assert.equal(fixed,72);
+ for(const k of Object.keys(root.ACEGen.families))for(let seed=0;seed<20;seed++)for(const q of root.ACEGen.generate(k,seed).records){
+  const before=v.given(q),worked=v.solution(q);
+  assert.ok(before,q.id);assert.ok(worked,q.id);
+  assert.doesNotMatch(before,/Step-by-step solution/);
+  assert.equal(before,v.given({...q,answer:"UNRELATED",explanation:"SECRET"}),q.id);
+  assert.doesNotMatch(worked,/undefined|NaN/);
+  const feedback=root.ACEFeedback.render(q,undefined,{earned:0,total:q.points},null,"");
+  assert.match(feedback,/vc-solution/);
+  assert.ok(feedback.indexOf("Step-by-step solution")<feedback.indexOf("Original explanation"),q.id);
+  generated++;
+ }
+ assert.equal(generated,2080);
+});
