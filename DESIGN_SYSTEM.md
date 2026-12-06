@@ -41,3 +41,10 @@ This is a browser-based visual and functional refinement, not a claim of native 
 - Feedback separates grade, submitted response (or missed grid rows), expected value and original rationale; no inferred misconception claims. Results show first-pass evidence separately from corrected score.
 - Optional typed prediction is ephemeral, self-assessed and only available in staged worked examples. Hints use the existing lesson steps only in guided practice; independent practice and reserved assessments remain unchanged.
 - Version/cache labels bumped to 3.1 on this candidate. Browser validation and screenshot review still required before release.
+
+
+### Cognitive Motion IV — final remediation and evidence
+- Academy previous/next arrow shortcuts now operate while focused on stepper buttons; other interactive elements retain native behavior. Added key shortcut metadata and regression tests.
+- Screenshot inspection of Home and Academy led to a compact mobile intro, preserving rules and guided/independent evidence in accessible disclosures. At 390×844, address walkthrough top moved from 834px to 632px (202px improvement); 108/108 final-step topic/theme overflow checks passed.
+- Settled-state axe scan identified light-mode Study library summary contrast of 4.28:1 caused by opacity; removed opacity. Semantic text token contrasts on flat theme surfaces measured minimum 4.68 light / 6.15 dark before this fix. Transition-time scans are not representative of settled states; rerun after animations settle.
+- Isolated guided 10-question assessment submitted with correct 3/10 first-pass summary, 10/10 completed fields and history entry; save/resume preserved attempt ID and answers. Reduced motion yielded zero workspace animations. Local navigation timing is diagnostic only, not field Core Web Vitals. No authenticated sync or physical-device acceptance performed.
