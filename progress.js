@@ -6,12 +6,12 @@ const MAIN=KEYS[0], MIRROR=MAIN+"-last-good", META="csopesy-cloud-base-v1", RECO
 const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const canonical=x=>JSON.stringify(x,(_,v)=>obj(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 const meaningful=p=>{const d=p.data,m=d[MAIN]||{},a=d[KEYS[1]]||{},s=d[KEYS[2]]||{};return !!(m.active||m.drafts?.length||m.history?.length||Object.keys(m.problemNotes||{}).length||Object.keys(m.problemSeen||{}).length||m.ace?.events?.length||Object.keys(a).length||Object.entries(s).some(([k,v])=>k!=="lastTopic"&&(v.mode==="practice"||v.step>0||Object.keys(v.answers||{}).length||v.attemptSeed!==1||canonical(v.config)!==canonical(v.draft)))||Object.keys(s).filter(k=>k!=="lastTopic").length>1||s.lastTopic&&s.lastTopic!=="pcb64"||m.theme==="dark"||d[KEYS[3]]==="off");};
-function decide(local,remote,base,uid){
+function decide(local,remote,base,uid,localHash,remoteHash){
  if(base&&base.uid!==uid)return "conflict";
  if(!remote)return base&&base.revision?"conflict":"create";
- if(canonical(local)===canonical(remote.payload))return "equal";
+ if(localHash===remoteHash)return "equal";
  if(!base)return meaningful(local)?"conflict":"pull";
- const localChanged=canonical(local)!==base.payload,remoteChanged=Number(remote.revision)!==base.revision||canonical(remote.payload)!==base.payload;
+ const localChanged=localHash!==base.hash,remoteChanged=remoteHash!==base.hash;
  if(localChanged&&remoteChanged)return "conflict";
  if(localChanged)return "push";
  if(remoteChanged)return "pull";
@@ -31,23 +31,24 @@ let ls;try{ls=root.localStorage;}catch{}const observed={},volatile={};let hooks=
 function read(k){try{return ls.getItem(k);}catch{return null;}}
 function parse(raw){try{return JSON.parse(raw);}catch{return null;}}
 function rawValue(k,v){return k===KEYS[3]?v:JSON.stringify(v);}
-function readValue(k){const raw=Object.hasOwn(volatile,k)?volatile[k]:read(k);return k===KEYS[3]?raw:parse(raw);}
+function readValue(k){const raw=Object.hasOwn(volatile,k)?volatile[k]:observed[k];return k===KEYS[3]?raw:parse(raw);}
 function paint(){const x=document.getElementById("cloud-sync-state");if(x)x.textContent=message;const h=document.getElementById("cloud-sync-inline");if(h)h.textContent=message;const y=document.getElementById("storage");if(y&&stale)y.textContent="Another tab changed progress — export this tab before reloading";const z=document.getElementById("cloud-dialog-status");if(z)z.textContent=message;}
 function status(m){message=m;paint();}
 function recoverInterrupted(){const raw=read(JOURNAL);if(!raw)return;try{const j=JSON.parse(raw);for(const k of KEYS){if(j.previous[k]===null)ls.removeItem(k);else ls.setItem(k,j.previous[k]);}if(j.mirror===null)ls.removeItem(MIRROR);else ls.setItem(MIRROR,j.mirror);if(Object.hasOwn(j,"meta")){if(j.meta===null)ls.removeItem(META);else ls.setItem(META,j.meta);}ls.removeItem(JOURNAL);}catch{failed=true;status("Recovery interrupted — export progress before continuing.");}}
 recoverInterrupted();
 for(const k of KEYS)observed[k]=read(k);
 function readMain(validate){const a=parse(read(MAIN));if(a&&validate(a))return a;const b=parse(read(MIRROR));if(b&&validate(b)){try{const raw=read(MAIN);if(raw)ls.setItem(MAIN+"-recovery",raw);ls.setItem(MAIN,JSON.stringify(b));observed[MAIN]=read(MAIN);}catch{failed=true;}return b;}return null;}
+function assertCurrent(){if(stale||KEYS.some(k=>read(k)!==observed[k])){stale=true;status("Progress changed in another tab. Export this tab before reloading.");throw Error("Concurrent local write");}}
 function write(k,raw){
  if(!KEYS.includes(k))throw Error("Unknown progress key");
  volatile[k]=raw;
  try{
-  if(ls.getItem(k)!==observed[k]){stale=true;status("Progress changed in another tab. Export this tab before reloading.");throw Error("Concurrent local write");}
+  assertCurrent();
   ls.setItem(k,raw);observed[k]=raw;delete volatile[k];
   if(k===MAIN){try{ls.setItem(MIRROR,raw);mirrorFailed=false;}catch{mirrorFailed=true;}}
   if(!stale&&Object.keys(volatile).length===0)failed=false;
   if(mirrorFailed)status("Saved locally; recovery copy unavailable (storage full).");
-  else if(!connected&&!stale&&!failed)status("Saved on this device");
+  else if(!stale&&!failed)status(connected?"Saved locally · sync pending":root.ACE_CLOUD_CONFIG?.url?"Saved locally · sign in to sync":"Local only · cloud not configured");
   schedule();return true;
  }catch{failed=true;status(stale?"Another tab changed progress. Export this tab before reloading.":"Local save failed. Export your progress now.");return false;}
 }
@@ -57,10 +58,12 @@ function capture(){
 }
 function download(p,name="csopesy-complete-progress.json"){const a=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:"application/json"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function exportAll(){download(capture());}
-function apply(p,baseRecord){
- normalize(p,hooks.validate);const previous=Object.fromEntries(KEYS.map(k=>[k,read(k)]));const mirror=read(MIRROR);
+function stashRecovery(p){const raw=JSON.stringify(p);if(read(RECOVERY)===raw)return;const key=read(RECOVERY)?RECOVERY+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7):RECOVERY;ls.setItem(key,raw);}
+function recoveryKeys(){try{return Object.keys(ls).filter(k=>k===RECOVERY||k.startsWith(RECOVERY+"-")).sort().reverse();}catch{return [];}}
+function apply(p,baseRecord,protect=true){
+ normalize(p,hooks.validate);assertCurrent();const previous=Object.fromEntries(KEYS.map(k=>[k,read(k)]));const mirror=read(MIRROR);
  // Preserve both branches before any destructive replacement. Refuse if disk is full.
- const old=capture();ls.setItem(RECOVERY,JSON.stringify(old));ls.setItem(JOURNAL,JSON.stringify({previous,mirror,meta:read(META)}));
+ const old=capture();if(protect)stashRecovery(old);ls.setItem(JOURNAL,JSON.stringify({previous,mirror,meta:read(META)}));
  try{
   for(const k of KEYS){if(Object.hasOwn(p.data,k))ls.setItem(k,rawValue(k,p.data[k]));else ls.removeItem(k);}
   ls.setItem(MIRROR,JSON.stringify(p.data[MAIN]));
@@ -69,8 +72,9 @@ function apply(p,baseRecord){
  }catch(e){recoverInterrupted();throw e;}
  location.reload();
 }
-function importAll(p){if(p?.format===1){normalize(p,hooks.validate);if(confirm("Replace this device's progress with the backup? The current copy will be preserved in recovery."))apply(p,null);return true;}return false;}
-function remember(uid,row,p){meta={uid,revision:Number(row.revision),payload:canonical(p)};ls.setItem(META,JSON.stringify(meta));}
+function importAll(p){if(p?.format!==1){if(!hooks.validate(p))return false;const existing=capture();existing.data[MAIN]=p;p=existing;}normalize(p,hooks.validate);if(confirm("Replace this device's progress with the backup? The current copy will be preserved in recovery."))apply(p,null);return true;}
+async function digest(p){const bytes=new TextEncoder().encode(canonical(p));const h=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(h),n=>n.toString(16).padStart(2,"0")).join("");}
+function remember(uid,row,hash){const next={uid,revision:Number(row.revision),hash};ls.setItem(META,JSON.stringify(next));meta=next;}
 function schedule(delay=450){if(!client||!user)return;clearTimeout(timer);timer=setTimeout(sync,delay);}
 async function getRemote(){const {data,error}=await client.from("ace_progress").select("revision,payload,updated_at").eq("user_id",user.id).maybeSingle();if(error)throw error;if(data)normalize(data.payload,hooks.validate);return data;}
 async function put(p,row){let q=client.from("ace_progress");if(row)q=q.update({payload:p,revision:Number(row.revision)+1,updated_at:new Date().toISOString()}).eq("user_id",user.id).eq("revision",row.revision);else q=q.insert({user_id:user.id,payload:p,revision:1});const {data,error}=await q.select("revision,payload").maybeSingle();if(error){if(error.code==="23505")return null;throw error;}return data;}
@@ -82,18 +86,18 @@ async function sync(){
  try{
   const remote=await getRemote();if(user?.id!==uid)return;
   const local=capture();normalize(local,hooks.validate);
-  const plan=decide(local,remote,meta,uid);
+  const localHash=await digest(local),remoteHash=remote?await digest(remote.payload):null;if(user?.id!==uid)return;assertCurrent();const plan=decide(local,remote,meta,uid,localHash,remoteHash);
   if(plan==="conflict"){conflict={remote,uid};status("Different progress on devices — choose which copy to keep");renderDialog();return;}
   if(plan==="pull"){
    // Re-read immediately to avoid replacing an answer typed while the GET was in flight.
    if(canonical(capture())!==canonical(local)){queued=true;return;}
-   const baseRecord={uid,revision:Number(remote.revision),payload:canonical(remote.payload)};
-   apply(remote.payload,baseRecord);return;
+   const baseRecord={uid,revision:Number(remote.revision),hash:remoteHash};
+   apply(remote.payload,baseRecord,false);return;
   }
-  if(plan==="equal"){remember(uid,remote,local);conflict=null;status("Synced across devices");return;}
+  if(plan==="equal"){remember(uid,remote,localHash);conflict=null;status("Synced across devices");return;}
   const written=await put(local,remote);if(user?.id!==uid)return;
   if(!written){queued=true;status("Progress changed elsewhere — checking again");return;}
-  remember(uid,written,local);conflict=null;status("Synced across devices");
+  remember(uid,written,localHash);conflict=null;status("Synced across devices");
   if(canonical(capture())!==canonical(local))queued=true;
  }catch(e){status("Not synced · local progress kept. Retry when connected.");console.warn("ACE sync:",e?.message||"request failed");}
  finally{busy=false;if(queued)schedule(100);}
@@ -101,13 +105,13 @@ async function sync(){
 async function resolveConflict(useCloud){
  if(!conflict||busy||!user||conflict.uid!==user.id)return;
  if(!confirm(useCloud?"Use cloud progress on this device? Your local copy will be kept in recovery.":"Replace cloud progress with this device's copy? A copy of the cloud version will be saved in recovery."))return;
- busy=true;try{
-  const row=await getRemote(),old=conflict.remote;
+ const uid=user.id,old=conflict.remote;busy=true;try{
+  const row=await getRemote();if(user?.id!==uid)return;assertCurrent();
   if(Number(row?.revision||0)!==Number(old?.revision||0)){conflict={remote:row,uid:user.id};status("Cloud changed again. Review your choice.");return;}
-  if(useCloud){if(!row)throw Error("No cloud copy");apply(row.payload,{uid:user.id,revision:Number(row.revision),payload:canonical(row.payload)});return;}
-  if(row)ls.setItem(RECOVERY,JSON.stringify(row.payload));
-  const local=capture(),written=await put(local,row);if(!written){conflict={remote:await getRemote(),uid:user.id};status("Cloud changed again. Review your choice.");return;}
-  remember(user.id,written,local);conflict=null;status("Synced across devices");if(canonical(capture())!==canonical(local))queued=true;
+  if(useCloud){if(!row)throw Error("No cloud copy");const hash=await digest(row.payload);if(user?.id!==uid)return;apply(row.payload,{uid,revision:Number(row.revision),hash});return;}
+  if(row)stashRecovery(row.payload);
+  const local=capture(),hash=await digest(local);normalize(local,hooks.validate);if(user?.id!==uid)return;assertCurrent();const written=await put(local,row);if(user?.id!==uid)return;if(!written){conflict={remote:await getRemote(),uid};status("Cloud changed again. Review your choice.");return;}
+  remember(uid,written,hash);conflict=null;status("Synced across devices");if(canonical(capture())!==canonical(local))queued=true;
  }catch(e){status("Conflict not resolved · both copies retained where available.");}
  finally{busy=false;renderDialog();if(queued)schedule(100);}
 }
@@ -127,7 +131,7 @@ function renderDialog(){
   if(conflict){add("p","Both copies have changes. Choose deliberately; neither is silently overwritten.");if(conflict.remote)btn("Use cloud copy",()=>resolveConflict(true));btn("Use this device",()=>resolveConflict(false));if(conflict.remote)btn("Download cloud copy",()=>download(conflict.remote.payload,"csopesy-cloud-backup.json"));}
  }
  btn("Export complete backup",exportAll);
- if(read(RECOVERY))btn("Export recovery copy",()=>download(parse(read(RECOVERY)),"csopesy-recovery.json"));
+ const recoveries=recoveryKeys();if(recoveries.length)btn("Export recovery copies ("+recoveries.length+")",()=>{for(const [i,k] of recoveries.entries()){const p=parse(read(k));if(p)download(p,"csopesy-recovery-"+(i+1)+".json");}});
  btn("Protect local storage",async()=>{try{const granted=await navigator.storage?.persist?.();status(granted?"Browser granted persistent storage":"Browser did not grant persistent storage. Keep a backup.");}catch{status("Persistent storage is unavailable on this browser.");}});
  paint();
 }
@@ -145,7 +149,7 @@ async function init(h){
   if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(cfg.url)||typeof cfg.key!=="string"||!cfg.key.startsWith("sb_publishable_"))throw Error("Expected Supabase public URL and publishable key");
   const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.49.4");
   client=createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  meta=parse(read(META));
+  meta=parse(read(META));if(!meta||typeof meta.uid!=="string"||!Number.isSafeInteger(meta.revision)||typeof meta.hash!=="string")meta=null;
   client.auth.onAuthStateChange((event,session)=>{user=session?.user||null;connected=!!user;conflict=null;status(user?"Checking cloud progress…":"Local only · sign in to sync");setTimeout(()=>{renderDialog();if(user)schedule(0);},0);});
   setInterval(()=>{if(document.visibilityState==="visible")schedule(0);},20000);
  }catch(e){status("Cloud sync unavailable · local progress kept");}
