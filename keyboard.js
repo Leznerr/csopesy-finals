@@ -38,7 +38,7 @@ const find=(sel)=>[...main().querySelectorAll(sel)].find(visible);
 const actionButton=a=>find(`button[data-action="${a}"]`);
 const acButton=a=>find(`button[data-ac="${a}"]`);
 function focusQuestion(){let t=doc.getElementById("question-title")||main().querySelector(".ac-content h2, main h1, h1, h2");if(t){t.tabIndex=-1;t.focus({preventScroll:true});}}
-function click(b,{focus=true}={}){if(!visible(b))return false;b.click();if(focus&&!b.isConnected)focusQuestion();return true;}
+function click(b,{focus=true}={}){if(!visible(b))return false;b.click();if(focus&&!b.isConnected&&!(["prev","next","end"].includes(b.dataset.ac)&&doc.activeElement?.closest(".cm-workspace")))focusQuestion();return true;}
 function resume(){return ctx.resume();}
 function route(key){let r=routes[key];if(!r)return false;clearPrefix();if(r[0]==="resume")return resume();if(r[0]==="smart-start"){ctx.action("smart-start");return true;}ctx.go(r[0]);return true;}
 function advance(){

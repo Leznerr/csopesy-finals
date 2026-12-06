@@ -21,3 +21,10 @@ Candidate cb4c19c213e614923d3e640e3ee9adbc726b95d2, based on production a2a672d8
 
 ## Scope and release limitations
 This is a browser-based visual and functional refinement, not a claim of native App Store certification, exhaustive coverage of every generated question state, or zero possible visual debt. No formal full WCAG audit or multi-device physical hardware test was run. Authenticated email and cross-device sync acceptance remains a separate owner test; v3.0 does not change cloud logic or data. Keep existing browser storage and use the same email on devices.
+
+## Cognitive Motion — first candidate (not released)
+- Solver definitions, generation, scoring, assessment bank, persistence formats preserved.
+- Academy worked examples: semantic process identity, CPU lanes, queue, burst meters, replacement reference rail, frame state and policy order, PCB byte reversal replay. Step navigation updates only the solution workspace; restores control focus and preserves worksheet scroll.
+- Searchable topic finder supplements native select; independent perfect attempts shown separately. Feedback highlights correct/incorrect fields.
+- Motion respects reduced-motion preferences. No autoplay, grading delays, mandatory effects. Theme contrast needs browser validation.
+- First increment, not all 54 specialized visualization types. No ACE or sync changes. Browser and regression gates required before merge.
