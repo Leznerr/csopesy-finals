@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35]
   workflow_dispatch:
 permissions:
   contents: read
