@@ -385,4 +385,4 @@ window.ACEKeyboardContext={
 document.addEventListener('toggle',e=>{let d=e.target;if(d.tagName==='DETAILS'&&d.open){for(let child of d.children)if(child.tagName!=='SUMMARY')animateEntry(child,0,4,170);}},true);
 document.addEventListener('change',e=>{let t=e.target;if(view==='exam'&&t.dataset.cell!==undefined){let cell=t.closest('td');if(cell&&motionOK()&&cell.animate)cell.animate([{backgroundColor:'var(--soft)'},{backgroundColor:'transparent'}],{duration:380,easing:'ease-out'});}});
 setInterval(tick,500);render();routeTrail=[capture()];routeIndex=0;historyMark(true);
-</script><script src="academy.js?v=3.6"></script><script src="keyboard.js?v=3.1.1"></script><script src="focus-study.js?v=3.6"></script><script>window.ACEProgress?.init({getMain:()=>store,validate});</script></body></html>
+</script><script src="academy.js?v=3.6.1"></script><script src="keyboard.js?v=3.1.1"></script><script src="focus-study.js?v=3.6"></script><script>window.ACEProgress?.init({getMain:()=>store,validate});</script></body></html>
