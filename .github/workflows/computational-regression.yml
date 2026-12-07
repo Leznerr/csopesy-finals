@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,13 @@ jobs:
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/ace-server.log 2>&1 &
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          if [ "$GITHUB_REF_NAME" = 'feat/mobile-composition-v40' ]; then
+            git fetch --depth=1 origin ae754db9aabc08605d2c70d72a131581c18c411a
+            git worktree add --detach /tmp/ace-v39 ae754db9aabc08605d2c70d72a131581c18c411a
+            python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/ace-v39 > /tmp/ace-baseline.log 2>&1 &
+            for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
+            node tests/mobile-composition-browser.cjs
+          fi
           node tests/computational-browser.cjs
           node tests/computational-accessibility.cjs
           node tests/focused-study-browser.cjs
