@@ -60,7 +60,7 @@ function primary(){
  return click(find(".hero button.primary:not([data-action=discard]), .v2-quick button.primary, .form-actions button.primary, main .panel button.primary, button.primary"));
 }
 function focusTopic(){let t=doc.getElementById("ac-topic");if(!t)return false;t.focus();return true;}
-function map(){let b=actionButton("toggle-navigator");if(b)return click(b,{focus:false});let nav=doc.getElementById("navigator");if(!nav)return false;let n=nav.querySelector("button.current")||nav.querySelector("button");n?.focus();return !!n;}
+function map(){let b=find("[data-touch-map-trigger]")||actionButton("toggle-navigator");if(b)return click(b,{focus:false});let nav=doc.getElementById("navigator");if(!nav)return false;let n=nav.querySelector("button.current")||nav.querySelector("button");n?.focus();return !!n;}
 function cellsMove(t,delta){
  let fields=[...main().querySelectorAll("input[data-cell], select[data-cell], input[data-ac-answer]")].filter(visible);
  let i=fields.indexOf(t);if(i<0)return false;let next=fields[i+delta];
@@ -76,6 +76,7 @@ function execute(a,t){
  if(a==="advance")return advance();if(a==="academy-advance")return academyAdvance();
  if(a==="academy-check")return academyAdvance(true);if(a==="primary")return primary();
  if(a==="map")return map();if(a==="focus-topic")return focusTopic();
+ if(a==="review-submit"&&ctx.view()==="exam"&&main().querySelector(".exam-options")&&!actionButton(a)){ctx.action(a);return true;}
  if(a==="cell-next"||a==="cell-prev")return cellsMove(t,a==="cell-next"?1:-1);
  return click(actionButton(a));
 }
