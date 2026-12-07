@@ -29,6 +29,7 @@ const {chromium}=require("playwright");
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
    assert.ok(overflow<=2,"PCB overflow "+width+" "+theme+": "+overflow);
    fs.mkdirSync("browser-evidence",{recursive:true});
+   await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:"browser-evidence/pcb-"+width+"-"+theme+".png",fullPage:true});
    await page.locator('[data-action="finish-round"]').click();
    await page.locator(".vc-solution").waitFor();
@@ -48,6 +49,10 @@ const {chromium}=require("playwright");
    assert.ok(await page.locator(".vc-run").count()>0);
    const rrOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
    assert.ok(rrOverflow<=2,"RR overflow "+width+" "+theme+": "+rrOverflow);
+   const trace=page.locator(".vc-trace").filter({hasText:"Detailed scheduling decisions"});
+   assert.equal(await trace.getAttribute("open"),null);
+   await trace.locator("summary").focus();await page.keyboard.press("Enter");assert.notEqual(await trace.getAttribute("open"),null);await page.keyboard.press("Enter");assert.equal(await trace.getAttribute("open"),null);
+   await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:"browser-evidence/rr-"+width+"-"+theme+".png",fullPage:true});
    // Deferred assessment: actual module setup, jump to PCB, never render feedback before submit.
    await page.evaluate(()=>go("topic"));

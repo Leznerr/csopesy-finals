@@ -38,3 +38,14 @@
 .vc-run small{font-size:.7rem;color:inherit}.vc-run b{font-size:.8rem}.vc-idle{--vc-pid:#888}
 .vc-pid-0{--vc-pid:#c99452}.vc-pid-1{--vc-pid:#7999f1}.vc-pid-2{--vc-pid:#ad8de1}.vc-pid-3{--vc-pid:#38a994}.vc-pid-4{--vc-pid:#d77a80}
 .vc-sequence{display:flex;flex-wrap:wrap;gap:.4rem}.vc-sequence>span{display:grid;text-align:center;gap:.2rem}.vc-sequence small{font-size:.7rem;color:var(--muted,#888)}.vc-sequence code{border:1px solid var(--line,#8887);border-radius:.3rem;padding:.3rem .55rem;font-size:1rem}
+
+/* Final review: shorter feedback, keyboard-visible disclosure, and reflow. */
+.vc-trace{margin:.55rem 0;border:1px solid var(--line);border-radius:.4rem;min-width:0}
+.vc-trace>summary{padding:.6rem .7rem;cursor:pointer;font-weight:600;line-height:1.5;overflow-wrap:anywhere;color:var(--text)}
+.vc-trace>.vc-scroll{margin:.25rem 0 .5rem;padding-inline:.3rem}
+.vc-trace>summary:focus-visible,.vc-scroll:focus-visible,.vc-original>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vc-facts{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
+.vc-field,.vc-decode,.vc-step>div,.vc-facts>span{min-width:0;overflow-wrap:anywhere}
+.vc-transform>span{flex-shrink:0}.vc-transform>div{max-width:100%}.vc-bytes{max-width:100%}
+.vc-gantt-row .vc-run{overflow-wrap:normal}.vc-scroll{scroll-margin:100px 0 110px}
+@media(max-width:480px){.vc-facts{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}.vc-step{grid-template-columns:minmax(0,1fr)}.vc-number{display:none}.vc-step h5{font-size:1rem}}
