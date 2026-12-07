@@ -24,7 +24,11 @@ for(const theme of ['light','dark'])for(const width of [320,390,768,1024]){
  if(version==='after'&&width<=780){const picker=p.locator('.reading-picker');assert.equal(await picker.evaluate(e=>e.open),false);await picker.locator('summary').click();await p.locator('#ln-module').selectOption('08');assert.equal(await p.locator('#ln-module').inputValue(),'08');assert.ok(await p.locator('.reading-picker').evaluate(e=>e.open));await p.locator('[data-notes=search]').click();await p.locator('#ln-query').fill('Banker');assert.ok(await p.locator('#ln-results').getByRole('button',{name:/Banker/}).count());}
  await p.evaluate(()=>go('academy'));await capture(p,version,width,theme,'solve',emit);
  await p.evaluate(()=>go('mocks'));await capture(p,version,width,theme,'mocks',emit);
- await p.evaluate(()=>begin('comprehensive',{generated:true,seed:42}));await p.waitForFunction(()=>view==='exam'&&store.active?.deadline);
+ // Exercise the real timed-mock entry point with a deterministic question seed.
+ await p.evaluate(()=>{const start=begin;begin=(mode,opts)=>start(mode,{...opts,seed:42});try{document.querySelector('[data-focus="timed"]').click();}finally{begin=start;}});
+ await p.waitForFunction(()=>view==='exam'&&store.active?.deadline);
+ const timed=await p.evaluate(()=>({seed:store.active.seed,mode:store.active.mode,feedback:store.active.feedbackTiming,duration:store.active.deadline-store.active.started,points:store.active.ids.reduce((n,id)=>n+BY[id].points,0)}));
+ assert.deepEqual(timed,{seed:42,mode:'carbon',feedback:'deferred',duration:130*60000,points:80});
  const exam=await capture(p,version,width,theme,'exam',emit);assert.ok(exam.question&&exam.dock&&exam.header);
  if(version==='after'){assert.ok(exam.choice===null||exam.choice.h>=63);assert.ok(exam.header.h<=100,'exam header too tall '+JSON.stringify(exam.header));assert.ok(exam.dock.h<=110);assert.ok(exam.question.x>=15);
  const dock=p.locator('.question-actions');assert.equal(await dock.evaluate(e=>getComputedStyle(e).position),'fixed');
