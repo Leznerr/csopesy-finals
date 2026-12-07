@@ -25,7 +25,7 @@ test("actual bank and seeded generated records retain full computational renderi
  const v=root.ACEVisual;
  let fixed=0,generated=0;
  for(const q of bank){if(q.type==="grid"||q.type==="number"){assert.ok(v.solution(q),q.id);fixed++;}assert.equal(v.given(q),v.given({...q,answer:"UNRELATED",explanation:"SECRET"}),q.id);}
- assert.equal(fixed,72);
+ assert.equal(fixed,74);
  for(const k of Object.keys(root.ACEGen.families))for(let seed=0;seed<20;seed++)for(const q of root.ACEGen.generate(k,seed).records){
   const before=v.given(q),worked=v.solution(q);
   assert.ok(before,q.id);assert.ok(worked,q.id);

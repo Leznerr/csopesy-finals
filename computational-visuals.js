@@ -131,6 +131,21 @@ function fixedBundle(q,C){
 }
 function extraFixed(q,C){
  if(!q.id)return null;
+ // Latest source fixture: dispatch-only paging, not the old arrival-admission solver.
+ if(/^MOCK36-(3[1-9]|40)$/.test(q.id)){
+   const ctx=String(q.context||"");
+   const expectedRows="P1 | 0 | 10 | 4 | 1\nP2 | 1 | 6 | 4 | 1\nP3 | 2 | 4 | 4 | 1\nP4 | 3 | 2 | 4 | 1\nP5 | 5 | 1 | 4 | 1";
+   if(!ctx.includes(expectedRows)||!ctx.includes("Free FIFO: 7, 2, 10, 0, 5, 11, 3, 8, 1, 9, 4, 6, 12. SRTF. No backing store.")||!ctx.includes("Frames are allocated at dispatch"))return null;
+   const correct={"31":"1, 9, 4, 6","32":"P3","33":"P4","34":"P5, 12, 1, 9, 4","35":"6, 12, 1, 9","36":"7","37":"4","38":"P4","39":"23","40":"4, 6, 12, 1, 9, 5, 11, 3, 8, 7, 2, 10, 0"};
+   let n=q.id.split("-")[1];if(String(q.answer)!==correct[n])return null;
+   return {kind:"scalar",spec:{},result:[
+    ["Trace the first dispatches","P1 takes 7, 2, 10, 0 at t=0. P2 takes 5, 11, 3, 8 at t=1. P3 takes 1, 9, 4, 6 at t=2. Only frame 12 is free. P4 cannot obtain four frames."],
+    ["Release and reuse","P3 finishes at t=6, appends 1, 9, 4, 6. P5 takes 12, 1, 9, 4, completes at 7. P4 then takes 6, 12, 1, 9. Frame 4 stays free at t=8."],
+    ["Complete the schedule","P1 0–1, P2 1–2, P3 2–6, P5 6–7, P4 7–9, P2 9–14, P1 14–23. Return frames in page order on every completion."],
+    ["Read the requested answer",correct[n]]
+   ]};
+ }
+
  const p=String(q.prompt??""),ctx=String(q.context??""),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>Number(a)===Number(b);
  const proc=[...ctx.matchAll(/^(P\d+) \| (\d+) \| (\d+)(?: \| (\d+))?$/gm)].map(m=>({id:m[1],at:+m[2],bt:+m[3],pr:+(m[4]||1),need:4}));
  if(/^MID-(20|21|26|27)$/.test(q.id)&&ctx.includes("Quantum 3. At simultaneous boundaries admit arrivals before requeue.")&&proc.length===4){
