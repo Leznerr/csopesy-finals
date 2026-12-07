@@ -39,3 +39,133 @@ jobs:
           name: computational-browser-evidence
           path: browser-evidence/
           if-no-files-found: ignore
+
+  webkit-mobile:
+    if: github.ref_name == 'feat/mobile-composition-v40'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps webkit
+      - name: Run isolated mobile WebKit smoke tests
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/ace-webkit-server.log 2>&1 &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8765/ >/dev/null
+          mkdir -p webkit-evidence
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const {webkit, devices} = require('playwright');
+          const fs = require('node:fs');
+          (async () => {
+            const browser = await webkit.launch();
+            const report = [];
+            try {
+              for (const device of ['iPhone SE', 'iPhone 13']) {
+                for (const theme of ['light', 'dark']) {
+                  const context = await browser.newContext({...devices[device], colorScheme:theme});
+                  try {
+                    await context.route('**/*', r => r.request().url().startsWith('http://127.0.0.1:8765/') ? r.continue() : r.abort());
+                    const page = await context.newPage(), errors = [];
+                    page.on('pageerror', error => errors.push(error.message));
+                    await page.goto('http://127.0.0.1:8765/', {waitUntil:'domcontentloaded'});
+                    await page.waitForFunction(() => !!window.ACETouch);
+                    await page.evaluate(t => {store.theme=t; save(); render()}, theme);
+                    const slug = device.replace(/ /g,'-')+'-'+theme;
+                    const reflow = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth-innerWidth<=2),'horizontal overflow '+slug);
+                    const shot = async name => {await reflow();await page.screenshot({path:'webkit-evidence/'+slug+'-'+name+'.png',animations:'disabled'});};
+                    await shot('home');
+                    for (const [key, expected] of [['lessons','lessons'],['topic','topic'],['academy','academy'],['mocks','mocks'],['home','home']]) {
+                      await page.locator('[data-touch-nav="'+key+'"]').tap();
+                      assert.equal(await page.evaluate(()=>view),expected);
+                      await reflow();
+                    }
+                    await page.locator('[data-touch-nav=lessons]').tap();
+                    await page.locator('.reading-picker summary').tap();
+                    await page.locator('#ln-module').selectOption('08');
+                    assert.equal(await page.locator('#ln-module').inputValue(),'08');
+                    await page.locator('[data-notes=search]').tap();
+                    await page.locator('#ln-query').fill('Banker');
+                    await page.locator('#ln-results').getByRole('button',{name:/Banker/}).tap();
+                    assert.match(await page.locator('#ln-title').innerText(),/Banker/);
+                    await shot('notes');
+                    await page.locator('[data-touch-nav=mocks]').tap();
+                    await page.locator('[data-focus=timed]').tap();
+                    await page.waitForFunction(()=>view==='exam'&&store.active?.deadline);
+                    const state = await page.evaluate(()=>({id:store.active.id,deadline:store.active.deadline,started:store.active.started,feedback:store.active.feedbackTiming,points:store.active.ids.reduce((n,id)=>n+BY[id].points,0)}));
+                    assert.equal(state.deadline-state.started,130*60000);
+                    assert.equal(state.feedback,'deferred');
+                    assert.equal(state.points,80);
+                    assert.ok(await page.locator('#timer').isVisible());
+                    assert.equal(await page.locator('[data-action=check]').count(),0);
+                    const dock = page.locator('.question-panel .question-actions');
+                    assert.equal(await dock.evaluate(e=>getComputedStyle(e).position),'fixed');
+                    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+                    const bottom = await dock.evaluate(e=>({bottom:e.getBoundingClientRect().bottom,height:innerHeight}));
+                    assert.ok(Math.abs(bottom.bottom-bottom.height)<=2,JSON.stringify(bottom));
+                    await page.evaluate(()=>window.scrollTo(0,0));
+                    await page.locator('[data-action=flag]').tap();
+                    assert.equal(await page.locator('[data-action=flag]').getAttribute('aria-pressed'),'true');
+                    await page.locator('[data-touch-map-trigger]').tap();
+                    const map = page.locator('#touch-question-map');
+                    assert.ok(await map.isVisible());
+                    await map.locator('[data-map-filter=flagged]').tap();
+                    assert.equal(await map.locator('[data-touch-jump]:visible').count(),1);
+                    await shot('question-map');
+                    await map.locator('[data-map-filter=all]').tap();
+                    await map.locator('[data-touch-jump="2"]').tap();
+                    assert.equal(await page.evaluate(()=>store.active.index),2);
+                    await page.locator('[data-action=prev]').tap();
+                    assert.equal(await page.evaluate(()=>store.active.index),1);
+                    await page.locator('[data-action=next]').tap();
+                    assert.equal(await page.evaluate(()=>store.active.index),2);
+                    await page.locator('.exam-options summary').tap();
+                    assert.ok(await page.locator('.exam-options [data-action=home]').isVisible());
+                    await shot('exam-options');
+                    await page.locator('.exam-options [data-action=review-submit]').tap();
+                    assert.ok(await page.locator('#review-dialog').isVisible());
+                    await page.locator('#review-dialog [data-action=close-review]').first().tap();
+                    await page.locator('#review-dialog').waitFor({state:'detached'});
+                    assert.deepEqual(await page.evaluate(()=>({id:store.active.id,deadline:store.active.deadline})),{id:state.id,deadline:state.deadline});
+                    assert.equal(await page.locator('.cf-feedback').count(),0);
+                    await shot('exam');
+                    assert.deepEqual(errors,[]);
+                    report.push({device,theme,viewport:page.viewportSize(),status:'pass'});
+                    console.log('WEBKIT_MOBILE_PASS '+slug);
+                  } finally {await context.close();}
+                }
+              }
+            } finally {
+              fs.writeFileSync('webkit-evidence/report.json',JSON.stringify({engine:'Playwright WebKit on Linux; emulated mobile contexts, not physical iOS Safari',report},null,2));
+              await browser.close();
+            }
+          })().catch(error=>{console.error(error);process.exitCode=1;});
+          NODE
+      - name: Upload mobile WebKit evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-webkit-evidence
+          path: webkit-evidence/
+          if-no-files-found: ignore
+  isolated-preview:
+    if: github.ref_name == 'feat/mobile-composition-v40'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact candidate source (no deployment)
+        run: |
+          mkdir -p candidate-preview
+          git archive --format=zip --prefix=csopesy-finals-v4.0/ -o candidate-preview/csopesy-finals-v4.0.zip HEAD
+          git rev-parse HEAD > candidate-preview/commit.txt
+          cd candidate-preview
+          sha256sum csopesy-finals-v4.0.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-v40-preview
+          path: candidate-preview/
+          if-no-files-found: error
