@@ -18,6 +18,7 @@ for(const theme of ['light','dark'])for(const width of [320,390,768,1024,1440]){
  if(compact){
   const dock=p.locator('.question-panel .question-actions');
   assert.equal(await dock.evaluate(e=>getComputedStyle(e).position),'fixed');
+  await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));const scrolled=await dock.boundingBox();assert.ok(Math.abs(scrolled.y+scrolled.height-844)<=2,'dock remains at viewport bottom after scroll');await p.evaluate(()=>window.scrollTo(0,0));
   const box=await dock.boundingBox();assert.ok(box.y+box.height<=845&&box.y>=0);
   const controls=p.locator('.exam-top-actions :is([data-action=home],[data-action=review-submit],[data-action=toggle-navigator],[data-focus=map])');
   const targets=await controls.evaluateAll(bs=>bs.map(b=>({w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height,label:b.innerText.trim()})));assert.ok(targets.length===3&&targets.every(t=>t.w>=44&&t.h>=44&&t.label),JSON.stringify(targets));
