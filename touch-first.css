@@ -113,7 +113,17 @@
  .touch-first .ln-page{gap:24px}
  .touch-first .reading-picker{margin:0;border-block:1px solid var(--line);padding:0}
  .touch-first .reading-picker>summary{min-height:52px;padding:14px 0;font-size:1rem;color:var(--text)}
- .touch-first .reading-picker .ln-toolbar{border:0;border-radius:0;background:transparent;padding:8px 0 18px;gap:14px;grid-template-columns:1fr}
+ .touch-first .reading-picker .ln-toolbar{border:0;border-radius:0;background:transparent;padding:8px 0 18px;gap:14px;grid-template-columns:minmax(0,1fr)}
+ /* WebKit native select labels can extend their internal scrollable width beyond the control.
+    Keep the native picker and its complete options; constrain only the closed field. */
+ .touch-first .reading-picker,.touch-first .reading-picker .ln-toolbar,.touch-first .reading-picker .ln-field{min-width:0;max-width:100%}
+ .touch-first .reading-picker .ln-field{grid-template-columns:minmax(0,1fr)}
+ .touch-first .reading-picker .ln-field select{
+  -webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline-end:34px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:right 17px center,right 12px center;background-size:5px 5px;background-repeat:no-repeat;
+ }
  .touch-first .ln-search-toggle{justify-self:stretch;min-height:48px}
  .touch-first .ln-context{font-size:.875rem;padding:0;align-items:flex-start;line-height:1.45}
  .touch-first .ln-article{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
