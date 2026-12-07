@@ -56,6 +56,7 @@ const {chromium}=require("playwright");
    await page.screenshot({path:"browser-evidence/rr-"+width+"-"+theme+".png",fullPage:true});
    // Deferred assessment: actual module setup, jump to PCB, never render feedback before submit.
    await page.evaluate(()=>go("topic"));
+   await page.locator(".focus-advanced>summary").click();
    await page.locator("#topic-module").selectOption("04");
    await page.locator("#feedback-timing").selectOption("deferred");
    await page.locator('[data-action="start-topic"]').click();
