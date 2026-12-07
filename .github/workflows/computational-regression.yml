@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
           node tests/computational-browser.cjs
           node tests/computational-accessibility.cjs
           node tests/focused-study-browser.cjs
+          node tests/responsive-study-polish.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
