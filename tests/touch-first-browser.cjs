@@ -39,7 +39,7 @@ for(const theme of ['light','dark'])for(const width of [320,390,768,1024,1440]){
  }
  assert.deepEqual(await p.evaluate(()=>({id:store.active.id,deadline:store.active.deadline})),{id:starting.id,deadline:starting.deadline});
  assert.equal(await p.locator('.cf-feedback').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'exam overflow '+width+' '+theme);
- await p.locator(compact?'.exam-top [data-action=review-submit]':'.sidebar-footer [data-action=review-submit]').click();assert.ok(await p.locator('#review-dialog').isVisible());await p.locator('#review-dialog [data-action=close-review]').first().click();assert.equal(await p.locator('#review-dialog').count(),0);assert.equal(await p.evaluate(()=>store.active.id),starting.id);
+ await p.locator(compact?'.exam-top [data-action=review-submit]':'.sidebar-footer [data-action=review-submit]').click();assert.ok(await p.locator('#review-dialog').isVisible());await p.locator('#review-dialog [data-action=close-review]').first().click();await p.locator('#review-dialog').waitFor({state:'detached'});assert.equal(await p.locator('#review-dialog').count(),0);assert.equal(await p.evaluate(()=>store.active.id),starting.id);
  assert.deepEqual(errors,[]);cases++;await ctx.close();
 }
 console.log('Touch navigation and timed-exam scenarios passed:',cases,'(5 widths × 2 themes)');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
