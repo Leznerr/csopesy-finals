@@ -1,0 +1,119 @@
+name: v4.0 production smoke
+on:
+  push:
+    branches: [validation/v40-production-smoke]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 28c39b44dfb567dccbe4e50145edff7e3b0af066
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live deployment matches merged release
+        run: |
+          mkdir -p production-evidence
+          export BASE=https://leznerr.github.io/csopesy-finals/
+          export RELEASE=28c39b44dfb567dccbe4e50145edff7e3b0af066
+          node <<'NODE'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), crypto=require('node:crypto');
+          const base=process.env.BASE, release=process.env.RELEASE;
+          const files=['index.html','touch-first.css','touch-first.js','keyboard.js','lecture-notes.js'];
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          (async()=>{
+            const report=[];
+            for(let attempt=1;attempt<=18;attempt++){
+              report.length=0;
+              for(const file of files){
+                const expected=hash(fs.readFileSync(file));
+                try{
+                  const url=new URL(file,base);url.searchParams.set('release',release);
+                  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+                  const actual=hash(Buffer.from(await response.arrayBuffer()));
+                  report.push({file,status:response.status,expected,actual,match:response.ok&&actual===expected});
+                }catch(e){report.push({file,match:false,error:e.message});}
+              }
+              fs.writeFileSync('production-evidence/asset-integrity.json',JSON.stringify({release,attempt,report},null,2));
+              console.log('PRODUCTION_ASSETS '+JSON.stringify({attempt,report}));
+              if(report.every(x=>x.match))return;
+              if(attempt<18)await new Promise(r=>setTimeout(r,10000));
+            }
+            assert.fail('Production asset hashes did not match the merged release within the verification window');
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Smoke test deployed website in isolated browser sessions
+        run: |
+          node <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),{chromium,webkit,devices}=require('playwright');
+          const base='https://leznerr.github.io/csopesy-finals/', release='28c39b44dfb567dccbe4e50145edff7e3b0af066';
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const profiles=[{name:'desktop-chromium',engine:chromium,options:{viewport:{width:1440,height:900}},theme:'light'},{name:'iphone-se-webkit',engine:webkit,options:devices['iPhone SE'],theme:'light'},{name:'iphone-13-webkit',engine:webkit,options:devices['iPhone 13'],theme:'dark'}];
+          const report=[];
+          (async()=>{
+            for(const profile of profiles){
+              const browser=await profile.engine.launch();
+              try{
+                const ctx=await browser.newContext({...profile.options,colorScheme:profile.theme});
+                // Do not touch production accounts or remote synchronization: only static site resources.
+                await ctx.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+                const p=await ctx.newPage(),errors=[];
+                p.on('pageerror',e=>errors.push(e.message));
+                const response=await p.goto(base+'?release='+release,{waitUntil:'domcontentloaded'});
+                assert.ok(response.ok());
+                assert.equal(hash(await response.body()),hash(fs.readFileSync('index.html')));
+                await p.waitForFunction(()=>!!window.ACETouch);
+                await p.evaluate(t=>{store.theme=t;save();render()},profile.theme);
+                const compact=profile.name!=='desktop-chromium';
+                const nav=async(key)=>{if(compact)await p.locator('[data-touch-nav="'+key+'"]').tap();else if(key==='lessons')await p.evaluate(()=>go('lessons'));else await p.locator('#main-nav [data-nav="'+key+'"]').click();};
+                const shot=async(name)=>{assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),name+' overflow');await p.screenshot({path:'production-evidence/'+profile.name+'-'+name+'.png',animations:'disabled'});};
+                await shot('home');
+                await nav('lessons');
+                if(compact)await p.locator('.reading-picker summary').tap();
+                await p.locator('#ln-module').selectOption('08');
+                await p.locator('[data-notes=search]').click();
+                await p.locator('#ln-query').fill('Banker');
+                await p.locator('#ln-results').getByRole('button',{name:/Banker/}).click();
+                assert.match(await p.locator('#ln-title').innerText(),/Banker/);
+                await shot('notes');
+                await nav('mocks');
+                await p.locator('[data-focus=timed]').click();
+                await p.waitForFunction(()=>view==='exam'&&store.active?.deadline);
+                const initial=await p.evaluate(()=>({id:store.active.id,deadline:store.active.deadline,started:store.active.started,feedback:store.active.feedbackTiming,points:store.active.ids.reduce((n,id)=>n+BY[id].points,0)}));
+                assert.equal(initial.deadline-initial.started,130*60000);assert.equal(initial.feedback,'deferred');assert.equal(initial.points,80);
+                assert.ok(await p.locator('#timer').isVisible());
+                assert.equal(await p.locator('[data-action=check]').count(),0);
+                if(compact){
+                  await p.locator('[data-action=flag]').tap();assert.equal(await p.locator('[data-action=flag]').getAttribute('aria-pressed'),'true');
+                  await p.locator('[data-touch-map-trigger]').tap();
+                  const map=p.locator('#touch-question-map');assert.ok(await map.isVisible());
+                  await map.locator('[data-touch-jump="2"]').tap();assert.equal(await p.evaluate(()=>store.active.index),2);
+                  await p.locator('.exam-options summary').tap();await p.locator('.exam-options [data-action=review-submit]').tap();
+                }else{
+                  await p.locator('#question-title').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.evaluate(()=>store.active.index),1);
+                  await p.locator('.sidebar-footer [data-action=review-submit]').click();
+                }
+                assert.ok(await p.locator('#review-dialog').isVisible());
+                await p.locator('#review-dialog [data-action=close-review]').first().click();await p.locator('#review-dialog').waitFor({state:'detached'});
+                assert.deepEqual(await p.evaluate(()=>({id:store.active.id,deadline:store.active.deadline})),{id:initial.id,deadline:initial.deadline});
+                assert.equal(await p.locator('.cf-feedback').count(),0);assert.deepEqual(errors,[]);
+                await shot('exam');
+                report.push({profile:profile.name,theme:profile.theme,status:'pass'});console.log('PRODUCTION_SMOKE_PASS '+profile.name);
+                await ctx.close();
+              }finally{await browser.close();fs.writeFileSync('production-evidence/browser-report.json',JSON.stringify({release,report},null,2));}
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-smoke-v40
+          path: production-evidence/
+          if-no-files-found: ignore
