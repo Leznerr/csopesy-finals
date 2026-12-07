@@ -1,0 +1,51 @@
+
+/* Visual computational workspaces; scoped to the presentation layer. */
+.vc-given,.vc-solution{margin:1rem 0;min-width:0}
+.vc-given h4,.vc-solution h4{margin:.85rem 0 .55rem;font-size:1rem;font-weight:650}
+.vc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.5rem;margin:.8rem 0}
+.vc-facts>span{display:grid;gap:.25rem;padding:.6rem .75rem;border:1px solid var(--line,#8885);border-radius:.5rem}
+.vc-facts small,.vc-field small,.vc-transform small,.vc-decode h5 small{display:block;color:var(--muted,#888);font-size:.78rem;font-weight:400}
+.vc-fields,.vc-decodes{display:grid;gap:.55rem}
+.vc-tone-0{--vc-accent:#7999f1}.vc-tone-1{--vc-accent:#ad8de1}.vc-tone-2{--vc-accent:#38a994}.vc-tone-3{--vc-accent:#cd9b51}
+.vc-field,.vc-decode{border:1px solid var(--line,#8885);border-inline-start:3px solid var(--vc-accent);border-radius:.5rem;padding:.7rem;min-width:0}
+.vc-field{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.vc-field b,.vc-decode h5{font-size:.9rem}
+.vc-bytes{display:inline-flex;gap:.3rem;flex-wrap:wrap}
+.vc-bytes code{font-family:var(--ct-mono,"IBM Plex Mono",monospace);font-size:1rem;font-variant-numeric:tabular-nums;display:inline-grid;place-items:center;min-width:2.05rem;padding:.32rem;border:1px solid var(--vc-accent);border-radius:.32rem;background:color-mix(in srgb,var(--vc-accent) 11%,transparent);color:inherit}
+.vc-original{margin-top:.6rem;font-size:.82rem}.vc-original pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.vc-rules{white-space:pre-wrap}
+.vc-step{display:grid;grid-template-columns:1.8rem minmax(0,1fr);gap:.65rem;margin:.8rem 0}
+.vc-number{display:grid;place-items:center;align-self:start;border:1px solid var(--line,#8887);border-radius:50%;height:1.8rem;font-size:.84rem;font-weight:650}
+.vc-step h5,.vc-decode h5{margin:.15rem 0 .4rem;font-size:.95rem;line-height:1.4}
+.vc-step p{margin:.3rem 0;overflow-wrap:anywhere}
+.vc-transform{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin:.55rem 0}
+.vc-transform>div{min-width:0;display:grid;gap:.25rem}
+.vc-formula{display:block;margin:.6rem 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vc-scroll{max-width:100%;overflow:auto;margin:.45rem 0}
+.vc-table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.vc-table caption{text-align:left;font-weight:600;padding:.35rem 0}
+.vc-table td,.vc-table th{padding:.5rem .55rem;border-bottom:1px solid var(--line,#8885);text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.vc-table thead th{font-size:.78rem;color:var(--muted,#888)}
+.vc-final{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 0;padding:.6rem;border-top:1px solid var(--line,#8885);font-variant-numeric:tabular-nums}
+.vc-final strong{font-size:1.2rem}
+@media(max-width:480px){.vc-step{grid-template-columns:1.5rem minmax(0,1fr);gap:.45rem}.vc-number{width:1.5rem;height:1.5rem}.vc-field{align-items:flex-start}.vc-facts{grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))}}
+
+/* v3.4: scan-friendly execution and reference sequences */
+.vc-gantt{min-width:calc(4.5rem + var(--vc-units)*2.65rem);padding:.25rem 0}
+.vc-gantt-axis,.vc-gantt-row{display:grid;grid-template-columns:4.5rem repeat(var(--vc-units),minmax(2.65rem,1fr));gap:2px;align-items:stretch;margin:.2rem 0}
+.vc-gantt-axis>span,.vc-gantt-row>span{font-size:.75rem;padding:.2rem;color:var(--muted,#888)}
+.vc-run{min-width:0;border:1px solid var(--line,#8887);border-radius:.3rem;padding:.25rem;display:grid;justify-items:center;align-content:center;line-height:1.2;background:color-mix(in srgb,var(--vc-pid,#888) 18%,transparent);border-inline-start:3px solid var(--vc-pid,#888)}
+.vc-run small{font-size:.7rem;color:inherit}.vc-run b{font-size:.8rem}.vc-idle{--vc-pid:#888}
+.vc-pid-0{--vc-pid:#c99452}.vc-pid-1{--vc-pid:#7999f1}.vc-pid-2{--vc-pid:#ad8de1}.vc-pid-3{--vc-pid:#38a994}.vc-pid-4{--vc-pid:#d77a80}
+.vc-sequence{display:flex;flex-wrap:wrap;gap:.4rem}.vc-sequence>span{display:grid;text-align:center;gap:.2rem}.vc-sequence small{font-size:.7rem;color:var(--muted,#888)}.vc-sequence code{border:1px solid var(--line,#8887);border-radius:.3rem;padding:.3rem .55rem;font-size:1rem}
+
+/* Final review: shorter feedback, keyboard-visible disclosure, and reflow. */
+.vc-trace{margin:.55rem 0;border:1px solid var(--line);border-radius:.4rem;min-width:0}
+.vc-trace>summary{padding:.6rem .7rem;cursor:pointer;font-weight:600;line-height:1.5;overflow-wrap:anywhere;color:var(--text)}
+.vc-trace>.vc-scroll{margin:.25rem 0 .5rem;padding-inline:.3rem}
+.vc-trace>summary:focus-visible,.vc-scroll:focus-visible,.vc-original>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vc-facts{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
+.vc-field,.vc-decode,.vc-step>div,.vc-facts>span{min-width:0;overflow-wrap:anywhere}
+.vc-transform>span{flex-shrink:0}.vc-transform>div{max-width:100%}.vc-bytes{max-width:100%}
+.vc-gantt-row .vc-run{overflow-wrap:normal}.vc-scroll{scroll-margin:100px 0 110px}
+@media(max-width:480px){.vc-facts{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}.vc-step{grid-template-columns:minmax(0,1fr)}.vc-number{display:none}.vc-step h5{font-size:1rem}}

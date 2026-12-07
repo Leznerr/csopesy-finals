@@ -39,13 +39,14 @@ function choices(q,a,reasons){if(!q.options)return "";const given=new Set(Array.
 }
 function render(q,a,g,reasons,breakdown){
  const full=g.earned===g.total,partial=!full&&g.earned>0,aid=aidFor(q),trace=timeline(q.explanation);
+ const typography=root.ACETypography||(typeof module!=="undefined"&&module.exports?require("./typography.js"):null);
+ const worked=root.ACEVisual?.solution(q)||"";
  const answer=Array.isArray(q.answer)?q.answer.join(", "):q.answer;
  const recall=q.type==="grid"?null:aid?{question:aid.recall,answer:aid.expected}:{question:q.prompt,context:q.context||"",answer:String(answer??"")+"\n\n"+String(q.explanation??"")};
  let recallMarkup=recall?'<div class="cf-recall-row"><div><b>Quick memory check</b><small>Optional · self-assessed · does not change your score</small></div><button type="button" data-cf-recall="'+esc(JSON.stringify(recall))+'">'+icon("brain")+' Recall</button></div>':"";
  return '<section class="feedback cf-feedback '+(full?"cf-correct":partial?"cf-partial":"cf-wrong")+'" aria-label="Answer feedback"><div class="cf-outcome"><span class="cf-status-icon">'+icon(full?"check":"info")+'</span><div class="cf-outcome-text"><small>'+(full?"Correct":partial?"Partially correct":"Not quite")+'</small><h3>'+esc(q.type==="grid"?(full?"All worksheet cells correct":"Review your worksheet"):answer)+'</h3></div><span class="cf-points">'+g.earned+'/'+g.total+'<small>points</small></span></div>'+
  (!full?breakdown:"")+
- '<div class="cf-core"><div class="cf-section-title">'+icon("info")+'<h4>'+(q.type==="grid"?"Check the method":"Core explanation")+'</h4></div>'+(trace?'<p>'+esc(trace.prefix)+'</p>'+traceMarkup(trace)+(trace.suffix.trim()?'<p>'+esc(trace.suffix)+'</p>':""):'<p>'+esc(q.explanation)+'</p>')+(q.type==="grid"?'<small class="cf-muted">The worksheet above marks each cell and displays the expected values for missed cells.</small>':"")+'</div>'+
- (aid?aidMarkup(aid):methodFor(q)?methodMarkup(methodFor(q)):"")+choices(q,a,reasons)+recallMarkup+'</section>';
+ (worked?worked+'<details class="vc-original"><summary>Original explanation</summary><p>'+esc(q.explanation)+'</p></details>':'<div class="cf-core"><div class="cf-section-title">'+icon("info")+'<h4>'+(q.type==="grid"?"Check the method":"Core explanation")+'</h4></div>'+(trace?'<p>'+esc(trace.prefix)+'</p>'+traceMarkup(trace)+(trace.suffix.trim()?'<p>'+esc(trace.suffix)+'</p>':""):typography?typography.explanation(q):'<p>'+esc(q.explanation)+'</p>')+(q.type==="grid"?'<small class="cf-muted">The worksheet above marks each cell and displays the expected values for missed cells.</small>':"")+'</div>')+(aid?aidMarkup(aid):methodFor(q)?methodMarkup(methodFor(q)):"")+choices(q,a,reasons)+recallMarkup+'</section>';
 }
 const api={render,aidFor,methodFor,timeline};if(typeof module!=="undefined"&&module.exports){module.exports=api;return;}
 root.ACEFeedback=api;
