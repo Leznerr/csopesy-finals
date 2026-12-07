@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),topics=require('../lecture-note-topics.js');
 const html=fs.readFileSync('index.html','utf8'),tag='<script id="ace-data" type="application/json">',d=JSON.parse(html.split(tag)[1].split('</script>')[0]);
 test('all 12 sections have structured notes and every original slide is assigned exactly once',()=>{
- assert.equal(topics.length,61); assert.equal(new Set(topics.map(t=>t.id)).size,61);
+ assert.equal(topics.length,62); assert.equal(new Set(topics.map(t=>t.id)).size,62);
  assert.deepEqual([...new Set(topics.map(t=>t.module))],Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')));
  assert.equal(d.curriculum.length,217);
  const assigned=new Map(d.curriculum.map(s=>[s.id,0]));
