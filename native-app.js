@@ -18,9 +18,9 @@ function refresh(){const s=document.getElementById('native-offline-status');if(s
 button.addEventListener('click',()=>{
  if(document.getElementById('native-app-dialog'))return;
  const d=document.createElement('dialog');d.id='native-app-dialog';d.setAttribute('aria-labelledby','native-app-title');
- d.innerHTML='<div class="native-sheet-head"><h2 id="native-app-title">Your study app</h2><button type="button" data-native-close aria-label="Close app settings">Close</button></div><p class="native-app-mode"></p><section><h3>Home Screen</h3><p class="native-install-help"></p><button type="button" class="primary native-install" hidden>Install app</button></section><section><h3>Offline access</h3><p id="native-network-status"></p><p id="native-offline-status" role="status"></p><p>Notes, practice and mock exams work after offline setup. Cloud synchronization requires internet. Safari and an installed app may keep separate local progress; export a backup or use existing cloud sync before moving.</p><button type="button" data-native-update>Check for update</button></section><small>CSOPESY Finals ACE · v4.1</small>';
+ d.innerHTML='<div class="native-sheet-head"><h2 id="native-app-title">Your study app</h2><button type="button" data-native-close aria-label="Close app settings">Close</button></div><p class="native-app-mode"></p><section><h3>Home Screen</h3><p class="native-install-help"></p><button type="button" class="primary native-install" hidden>Install app</button></section><section><h3>Offline access</h3><p id="native-network-status"></p><p id="native-offline-status" role="status"></p><p>Study notes and take exams offline after setup. Sync requires internet.</p><details class="native-progress-info"><summary>Keep your study progress</summary><p>Safari and the installed app may store progress separately. Export a backup or sync before switching.</p></details><button type="button" data-native-update>Check for update</button></section><small>CSOPESY Finals ACE · v4.1</small>';
  d.querySelector('.native-app-mode').textContent=standalone()?'Running as a Home Screen app.':'Running in your browser.';
- d.querySelector('.native-install-help').textContent=standalone()?'You can launch directly from your Home Screen.':'On iPhone: Safari → Share → Add to Home Screen → Add. Open the new icon for standalone study.';
+ d.querySelector('.native-install-help').textContent=standalone()?'Open CSOPESY ACE from your Home Screen.':'In Safari, tap Share → Add to Home Screen. Then launch CSOPESY ACE from its icon.';
  const install=d.querySelector('.native-install');install.hidden=!deferred||standalone();
  install.addEventListener('click',async()=>{const event=deferred;if(!event)return;deferred=null;install.hidden=true;try{await event.prompt();}catch{}});
  d.querySelector('[data-native-close]').addEventListener('click',()=>d.close());
@@ -32,14 +32,24 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();def
 window.addEventListener('appinstalled',()=>{deferred=null;mode();refresh();});
 window.addEventListener('online',refresh);window.addEventListener('offline',refresh);
 new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['data-theme']});
+// Search results return the learner to the content rather than leaving the entire picker open.
+document.addEventListener('click',event=>{
+ if(!event.target.closest?.('[data-notes="jump"]'))return;
+ if(!matchMedia('(max-width:780px)').matches)return;
+ const picker=document.querySelector('.reading-picker');if(picker)picker.open=false;
+ const title=document.getElementById('ln-title');if(title){title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:'instant'});}
+});
 if('serviceWorker' in navigator&&isSecureContext){
+ const verify=async()=>{try{ready=!!navigator.serviceWorker.controller&&!!(await caches.match(new URL('index.html',location.href).href));}catch{ready=false;}refresh();};
  window.addEventListener('load',async()=>{try{
-  registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
-  const watch=worker=>worker?.addEventListener('statechange',refresh);
+  // An already installed worker remains valid when the origin is unavailable.
+  registration=await navigator.serviceWorker.getRegistration();
+  if(!registration)registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  const watch=worker=>worker?.addEventListener('statechange',()=>{if(worker.state==='redundant'&&!navigator.serviceWorker.controller){failed=true;refresh();}else verify();});
   watch(registration.installing);registration.addEventListener('updatefound',()=>{watch(registration.installing);refresh();});
-  navigator.serviceWorker.addEventListener('controllerchange',refresh);
-  await navigator.serviceWorker.ready;ready=true;refresh();
- }catch{failed=true;refresh();}});
+  navigator.serviceWorker.addEventListener('controllerchange',verify);
+  await navigator.serviceWorker.ready;await verify();
+ }catch{failed=!navigator.serviceWorker.controller;await verify();}});
 }else failed=true;
 window.ACENativeApp={status,standalone};
 refresh();

@@ -67,3 +67,18 @@
  .touch-first :is(button:not(:disabled),.choice,summary):active{transform:scale(.985)}
 }
 @media(prefers-reduced-motion:reduce){.touch-first :is(button,.choice,summary){transition:none!important;animation:none!important}}
+
+/* Reading-first search handoff and more compact application settings. */
+#native-app-dialog .native-app-mode{color:var(--muted);margin:8px 0 18px}
+#native-app-dialog #native-network-status{display:inline-block;font-size:.8rem;font-weight:650;margin:0 0 8px;color:var(--accent)}
+#native-app-dialog #native-offline-status{font-weight:650;margin:0 0 8px}
+#native-app-dialog .native-progress-info{font-size:.875rem;margin:12px 0;color:var(--muted)}
+#native-app-dialog .native-progress-info summary{min-height:44px;display:list-item;padding-block:10px;cursor:pointer;font-weight:600;color:var(--text)}
+#native-app-dialog [data-native-update]{width:100%;border-radius:12px}
+@media(max-width:780px){
+ .touch-first #ln-title{scroll-margin-top:calc(86px + env(safe-area-inset-top))}
+ #native-app-dialog{padding-top:18px}
+ #native-app-dialog section{padding-block:13px}
+ #native-app-dialog p{margin-bottom:9px}
+ #native-app-dialog .native-sheet-head button{border-radius:12px}
+}
