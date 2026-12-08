@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation, feat/v43-module-study-modes, feat/v44-module-journey, feat/v45-calm-module-workspace, feat/v46-pareto-mastery]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation, feat/v43-module-study-modes, feat/v44-module-journey, feat/v45-calm-module-workspace, feat/v46-pareto-mastery, feat/v47-final-exam-fidelity]
   workflow_dispatch:
 permissions:
   contents: read
@@ -186,7 +186,7 @@ jobs:
           if-no-files-found: error
 
   native-app:
-    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation' || github.ref_name == 'feat/v43-module-study-modes' || github.ref_name == 'feat/v44-module-journey' || github.ref_name == 'feat/v45-calm-module-workspace' || github.ref_name == 'feat/v46-pareto-mastery'
+    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation' || github.ref_name == 'feat/v43-module-study-modes' || github.ref_name == 'feat/v44-module-journey' || github.ref_name == 'feat/v45-calm-module-workspace' || github.ref_name == 'feat/v46-pareto-mastery' || github.ref_name == 'feat/v47-final-exam-fidelity'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -196,17 +196,28 @@ jobs:
           node-version: '22'
       - name: Verify offline shell asset coverage and academic payload identity
         run: |
-          git fetch --depth=1 origin 28c39b44dfb567dccbe4e50145edff7e3b0af066
-          git show 28c39b44dfb567dccbe4e50145edff7e3b0af066:index.html > /tmp/ace-baseline.html
+          if [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then
+            baseline=c9b7a43a219b92e5e0c9bfec52a2f933585ab7d9
+          else
+            baseline=28c39b44dfb567dccbe4e50145edff7e3b0af066
+          fi
+          git fetch --depth=1 origin "$baseline"
+          git show "$baseline":index.html > /tmp/ace-baseline.html
           node <<'NODE'
           const assert=require('node:assert/strict'),fs=require('node:fs');
           const html=fs.readFileSync('index.html','utf8'),old=fs.readFileSync('/tmp/ace-baseline.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
           const payload=s=>s.match(/<script id="ace-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
-          assert.equal(payload(html),payload(old));
+          if(process.env.GITHUB_REF_NAME==='feat/v47-final-exam-fidelity'){
+            const actual=JSON.parse(payload(html)),prior=JSON.parse(payload(old));
+            assert.deepEqual(actual.holdout.forms.slice(0,prior.holdout.forms.length),prior.holdout.forms);
+            assert.deepEqual(actual.holdout.records.slice(0,prior.holdout.records.length),prior.holdout.records);
+            actual.holdout=prior.holdout;
+            assert.deepEqual(actual,prior);
+          }else assert.equal(payload(html),payload(old));
           const urls=[...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map(m=>m[1]);
           for(const url of urls){assert.ok(fs.existsSync(url.split('?')[0]),url);assert.ok(sw.includes("'"+url+"'"),'missing precache '+url);}
           for(const file of ['fonts/atkinson.woff2','fonts/inter.woff2','fonts/plex.woff2','app-icon-192.png','app-icon-512.png','apple-touch-icon.png'])assert.ok(fs.existsSync(file),file);
-          console.log('ACADEMIC_PAYLOAD_IDENTICAL '+payload(html).length+' chars; '+urls.length+' linked assets included');
+          console.log('ACADEMIC_BASELINE_PRESERVED '+payload(html).length+' chars; '+urls.length+' linked assets included');
           NODE
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium webkit
@@ -216,10 +227,10 @@ jobs:
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/native-app-browser.cjs
           if [ "$GITHUB_REF_NAME" != 'feat/native-app-v41' ]; then node tests/mobile-exam-interaction.cjs && node tests/cloud-sync-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v412-correct-mistakes' ] || [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ]; then node tests/correction-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ]; then node tests/readiness-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ]; then node tests/module-study-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ]; then node tests/module-journey-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v412-correct-mistakes' ] || [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/correction-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/readiness-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/module-study-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/module-journey-browser.cjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
