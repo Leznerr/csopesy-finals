@@ -46,6 +46,25 @@ function build(key,seed,env){
  else if(key==="dispatch")paging("srtf",false,false);
  else if(key==="dispatchswap")paging("srtf",true,true);
  else if(key==="dispatchother"){paging("rr",true,true);paging("pprio",false,true);paging("sjf",false,true);}
+ else if(key==="address"){
+  const size=2**rand(8,14),frames=seq(8).map(i=>i+3);
+  for(let i=frames.length-1;i>0;i--){const j=rand(0,i);[frames[i],frames[j]]=[frames[j],frames[i]];}
+  const addresses=[rand(2,7)*size+rand(1,size-1),rand(0,1)*size+rand(1,size-1)];
+  const ctx="Page size: "+size+" bytes. Translate the following logical byte addresses using the page table.\nPage | Frame\n"+frames.map((f,i)=>i+" | "+f).join("\n");
+  const vals=addresses.flatMap(v=>{const page=Math.floor(v/size),off=v%size,physical=frames[page]*size+off;return [page,off,physical,"0x"+physical.toString(16).toUpperCase()];});
+  grid(ctx,"Translate each logical address. Enter decimal values except in the hexadecimal column.",addresses.map(String),["Page number","Offset (decimal)","Physical address (decimal)","Physical address (hex)"],vals,"Divide logical address by page size; look up the page; preserve offset.",["integer","integer","integer","text","integer","integer","integer","text"]);
+ }
+ else if(key==="tlb"){
+  const t=rand(1,15),m=rand(5,20)*10,h=rand(70,95),target=h>=85?h-15:h+10,hit=t+m,miss=t+2*m,mean=round((h*hit+(100-h)*miss)/100),targetEAT=round((target*hit+(100-target)*miss)/100);
+  const forward="A single-level page table uses a serial TLB lookup. Lookup time "+t+" ns; memory access "+m+" ns; TLB hit ratio "+h+"%. No page faults. Round to two decimals.";
+  fields(forward,["Hit access time (ns)","Miss access time (ns)","Effective access time (ns)"],[hit,miss,mean],"A hit requires one memory access, a miss two, plus lookup overhead. Weight by probabilities.",["integer","integer","number"]);
+  const inverse="A single-level page table uses a serial TLB lookup. Lookup time "+t+" ns; memory access "+m+" ns; measured effective access time "+targetEAT+" ns. No page faults. Calculate the required hit ratio as a percentage, rounded to two decimals.";
+  add({type:"number",prompt:"What is the required TLB hit ratio (%)?",context:inverse,answer:target,points:1,tolerance:.005,explanation:"Solve EAT = h(t+m) + (1−h)(t+2m) for h, then multiply by 100."});
+ }
+ else if(key==="sem"){
+  const q=P.build(key,seed,env)[0];
+  add({...q,context:q.context+"\nOperations in chronological order:\n"+q.rows.join("\n")});
+ }
  else P.build(key,seed,env).forEach(add);
  if(!out.length)throw Error("Empty Canvas assessment bundle");return out;
 }
@@ -68,8 +87,8 @@ function mixed(seed,env,now=Date.now()){
  for(let i=0;i<3;i++){const grid=replacement[i*2],summary=replacement[i*2+1],alg=["FIFO","LRU","OPT"][i];rqs.push(field(summary,0,alg+": total page faults"),field(summary,1,alg+": hit ratio (%)"));const col=grid.columns.length-2,row=i%3;rqs.push(field(grid,row*grid.columns.length+col,alg+": "+grid.rows[row]+" after reference "+grid.columns[col]));}
  const g=replacement[0],j=g.columns.length-1;rqs.push(field(g,3*g.columns.length+j,"FIFO: fault or hit at reference "+g.columns[j]+" (F/H)"));
  add("IV · Page replacement",rqs);
- const a=build("address",G.seedMix(seed,204),env)[0],t=build("tlb",G.seedMix(seed,205),env)[0],d=build("demand",G.seedMix(seed,206),env)[1],bits=build("bits",G.seedMix(seed,207),env)[0];
- add("V · Memory and effective access time",[field(a,0),field(a,1),field(a,2),field(bits,0),field(bits,3),field(t,2),field(t,3),field(d,1)]);
+ const a=build("address",G.seedMix(seed,204),env)[0],tlb=build("tlb",G.seedMix(seed,205),env),t=tlb[0],d=build("demand",G.seedMix(seed,206),env)[1],bits=build("bits",G.seedMix(seed,207),env)[0];
+ add("V · Memory and effective access time",[field(a,2,"Translate logical address "+a.rows[0]+" to its physical address (decimal)."),field(a,6,"Translate logical address "+a.rows[1]+" to its physical address (decimal)."),field(a,1,"What is the offset of logical address "+a.rows[0]+" (decimal)?"),field(bits,0),field(bits,3),field(t,2),tlb[1],field(d,1)]);
  const sync=build(seed%2?"buffer":"sem",G.seedMix(seed,208),env)[0];
  const six=seed%2?[2,3,4,5,8]:[0,2,4,7,13];add("VI · Synchronization",six.map(i=>field(sync,i)));
  const cpp=build("cpp"+(3+seed%4),G.seedMix(seed,209),env)[0];add("VII · C++ program analysis",seq(10).map(i=>field(cpp,i)));
