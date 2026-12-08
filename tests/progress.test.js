@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {decide,normalize,canonical,meaningful,KEYS}=require('../progress.js');
+const {decide,normalize,canonical,meaningful,authFailure,KEYS}=require('../progress.js');
 const [main,marks,drafts,prefs]=KEYS;
 const state=(history=[],other={})=>({format:1,data:{[main]:{version:1,active:null,drafts:[],history,theme:'light'},...other}});
 const blank=state(),one=state([{id:'one'}]),two=state([{id:'one'},{id:'two'}]),base={uid:'u1',revision:4,hash:'one'};
@@ -26,3 +26,13 @@ assert.equal(meaningful(state([],{[drafts]:{lastTopic:'pcb64',pcb64:{mode:'learn
 assert.equal(canonical({b:1,a:{y:2,x:3}}),canonical({a:{x:3,y:2},b:1}));
 for(const bad of [null,{format:2,data:{}},{...blank,data:{...blank.data,unknown:1}},state([],{[prefs]:'bad'}),state([],{[marks]:{a:{attempts:1,perfect:2}}}),state([],{[drafts]:{a:{mode:'practice',attemptSeed:1,config:{},answers:{}}}})])assert.throws(()=>normalize(bad,valid));
 console.log('10 sync decisions, 5 complete backup/canonicalization checks, 6 invalid input cases passed');
+
+const [, , , , notes, reading]=KEYS;
+const extended=state([],{[notes]:{seen:{banker:true},last:{'08':'banker'},module:'08'},[reading]:{density:'comfortable',font:'inter',emphasis:true}});
+assert.equal(normalize(extended,valid),extended);assert.equal(meaningful(extended),true);
+assert.throws(()=>normalize(state([],{[notes]:{seen:{banker:false},last:{},module:null}}),valid));
+assert.throws(()=>normalize(state([],{[reading]:{density:'unknown',font:'inter',emphasis:true}}),valid));
+assert.match(authFailure({status:429,code:'over_email_send_rate_limit'}),/Email limit reached/);
+assert.match(authFailure({code:'otp_expired'}),/expired/);
+assert.match(authFailure({code:'email_address_not_authorized'}),/not authorized/);
+console.log('Extended reading progress backup and authentication error checks passed');

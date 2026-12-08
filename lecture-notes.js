@@ -6,7 +6,7 @@ if(!Array.isArray(topics)||!topics.length)return;
 const key='ace-notes-reading-v1';
 let local={seen:{},last:{},module:null},storageOK=true;
 try{const value=JSON.parse(localStorage.getItem(key)||'null');if(value&&typeof value==='object'){local.seen=Object.fromEntries(topics.filter(t=>value.seen?.[t.id]===true).map(t=>[t.id,true]));local.last=Object.fromEntries(Object.entries(value.last||{}).filter(([m,id])=>topics.some(t=>t.module===m&&t.id===id)));if(topics.some(t=>t.module===value.module))local.module=value.module;}}catch(e){storageOK=false;}
-function persist(){try{localStorage.setItem(key,JSON.stringify(local));}catch(e){storageOK=false;}}
+function persist(){try{storageOK=window.ACEProgress?window.ACEProgress.write(key,JSON.stringify(local)):(localStorage.setItem(key,JSON.stringify(local)),true);}catch(e){storageOK=false;}}
 const modIds=Object.keys(modules).sort((a,b)=>Number(a)-Number(b));
 const forModule=m=>topics.filter(t=>t.module===m);
 const source=t=>DATA.curriculum.filter(s=>s.module===t.module&&t.pages.length&&s.page>=t.pages[0]&&s.page<=t.pages[1]);

@@ -1,11 +1,12 @@
 /* Complete local backups and revision-checked, opt-in cloud progress. */
 (function(root){
 "use strict";
-const KEYS=["csopesy-ace-phase23-v1","csopesy-academy-v1","csopesy-academy-drafts-v2","csopesy-keys-enabled-v1"];
+const KEYS=["csopesy-ace-phase23-v1","csopesy-academy-v1","csopesy-academy-drafts-v2","csopesy-keys-enabled-v1","ace-notes-reading-v1","csopesy-reading-v1"];
+const NOTES=KEYS[4],READING=KEYS[5],ADDITIONAL=[NOTES,READING];
 const MAIN=KEYS[0], MIRROR=MAIN+"-last-good", META="csopesy-cloud-base-v1", RECOVERY="csopesy-progress-recovery-v1", JOURNAL="csopesy-progress-restore-v1";
 const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const canonical=x=>JSON.stringify(x,(_,v)=>obj(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-const meaningful=p=>{const d=p.data,m=d[MAIN]||{},a=d[KEYS[1]]||{},s=d[KEYS[2]]||{};return !!(m.active||m.drafts?.length||m.history?.length||Object.keys(m.problemNotes||{}).length||Object.keys(m.problemSeen||{}).length||m.ace?.events?.length||Object.keys(a).length||Object.entries(s).some(([k,v])=>k!=="lastTopic"&&(v.mode==="practice"||v.step>0||Object.keys(v.answers||{}).length||v.attemptSeed!==1||canonical(v.config)!==canonical(v.draft)))||Object.keys(s).filter(k=>k!=="lastTopic").length>1||s.lastTopic&&s.lastTopic!=="pcb64"||m.theme==="dark"||d[KEYS[3]]==="off");};
+const meaningful=p=>{const d=p.data,m=d[MAIN]||{},a=d[KEYS[1]]||{},s=d[KEYS[2]]||{};return !!(m.active||m.drafts?.length||m.history?.length||Object.keys(m.problemNotes||{}).length||Object.keys(m.problemSeen||{}).length||m.ace?.events?.length||Object.keys(a).length||Object.entries(s).some(([k,v])=>k!=="lastTopic"&&(v.mode==="practice"||v.step>0||Object.keys(v.answers||{}).length||v.attemptSeed!==1||canonical(v.config)!==canonical(v.draft)))||Object.keys(s).filter(k=>k!=="lastTopic").length>1||s.lastTopic&&s.lastTopic!=="pcb64"||m.theme==="dark"||d[KEYS[3]]==="off"||Object.keys(d[NOTES]?.seen||{}).length||Object.keys(d[NOTES]?.last||{}).length||d[READING]&&(d[READING].density!=="balanced"||d[READING].font!=="inter"||d[READING].emphasis!==true));};
 function decide(local,remote,base,uid,localHash,remoteHash){
  if(base&&base.uid!==uid)return "conflict";
  if(!remote)return base&&base.revision?"conflict":"create";
@@ -22,12 +23,23 @@ function normalize(p,validateMain){
  const marks=p.data[KEYS[1]],drafts=p.data[KEYS[2]],keys=p.data[KEYS[3]];
  if(marks!==undefined&&(!obj(marks)||Object.values(marks).some(v=>!obj(v)||!Number.isInteger(v.attempts)||v.attempts<0||!Number.isInteger(v.perfect)||v.perfect<0||v.perfect>v.attempts)))throw Error("Invalid Academy mastery backup.");
  if(drafts!==undefined&&(!obj(drafts)||Object.entries(drafts).some(([k,v])=>k==="lastTopic"?typeof v!=="string":!obj(v)||!["learn","practice"].includes(v.mode)||!Number.isInteger(v.attemptSeed)||!obj(v.config)||!obj(v.answers)||v.mode==="practice"&&(!obj(v.exercise)||!Array.isArray(v.exercise.answers)))))throw Error("Invalid Academy session backup.");
+ const notes=p.data[NOTES],reading=p.data[READING];
+ if(notes!==undefined&&(!obj(notes)||!obj(notes.seen)||!obj(notes.last)||Object.values(notes.seen).some(v=>v!==true)||Object.values(notes.last).some(v=>typeof v!=="string")||!(notes.module===null||typeof notes.module==="string")))throw Error("Invalid lecture reading backup.");
+ if(reading!==undefined&&(!obj(reading)||!["compact","balanced","comfortable"].includes(reading.density)||!["inter","atkinson","system"].includes(reading.font)||typeof reading.emphasis!=="boolean"))throw Error("Invalid reading preferences.");
  if(keys!==undefined&&!["on","off"].includes(keys))throw Error("Invalid keyboard preference.");
  return p;
 }
-const pure={decide,normalize,canonical,meaningful,KEYS};
+function authFailure(e){
+ const code=e?.code||"",status=Number(e?.status);
+ if(code==="over_email_send_rate_limit"||status===429)return "Email limit reached. Do not resend repeatedly. Try after the provider limit resets; existing progress remains on this device.";
+ if(code==="otp_expired"||code==="otp_disabled")return "The code or link is expired or unavailable. Use the latest email or request a new one when allowed.";
+ if(code==="email_address_not_authorized")return "This email is not authorized by the mail provider. Contact the app administrator.";
+ if(code==="invalid_credentials"||code==="validation_failed")return "Check your email and sign-in code.";
+ return "Unable to complete sign-in. Check your connection and try again later. Local progress is kept.";
+}
+const pure={decide,normalize,canonical,meaningful,authFailure,KEYS};
 if(typeof module!=="undefined"&&module.exports){module.exports=pure;return;}
-let ls;try{ls=root.localStorage;}catch{}const observed={},volatile={};let hooks=null,failed=false,stale=false,mirrorFailed=false,client=null,user=null,busy=false,queued=false,timer=null,conflict=null,message="Saved on this device",connected=false,meta=null;
+let ls;try{ls=root.localStorage;}catch{}const observed={},volatile={};let authBusy=false,verifyBusy=false,authEmail="",authCode="",sendUntil=0,cooldownTimer=null;try{sendUntil=Number(root.sessionStorage.getItem("ace-auth-send-until"))||0;}catch{}let hooks=null,failed=false,stale=false,mirrorFailed=false,client=null,user=null,busy=false,queued=false,timer=null,conflict=null,message="Saved on this device",connected=false,meta=null;
 function read(k){try{return ls.getItem(k);}catch{return null;}}
 function parse(raw){try{return JSON.parse(raw);}catch{return null;}}
 function rawValue(k,v){return k===KEYS[3]?v:JSON.stringify(v);}
@@ -65,7 +77,7 @@ function apply(p,baseRecord,protect=true){
  // Preserve both branches before any destructive replacement. Refuse if disk is full.
  const old=capture();if(protect)stashRecovery(old);ls.setItem(JOURNAL,JSON.stringify({previous,mirror,meta:read(META)}));
  try{
-  for(const k of KEYS){if(Object.hasOwn(p.data,k))ls.setItem(k,rawValue(k,p.data[k]));else ls.removeItem(k);}
+  for(const k of KEYS){if(Object.hasOwn(p.data,k))ls.setItem(k,rawValue(k,p.data[k]));else if(!ADDITIONAL.includes(k))ls.removeItem(k); /* preserve newer local fields when importing older backups */}
   ls.setItem(MIRROR,JSON.stringify(p.data[MAIN]));
   if(baseRecord)ls.setItem(META,JSON.stringify(baseRecord));else ls.removeItem(META);
   ls.removeItem(JOURNAL);
@@ -91,6 +103,7 @@ async function sync(){
   if(plan==="pull"){
    // Re-read immediately to avoid replacing an answer typed while the GET was in flight.
    if(canonical(capture())!==canonical(local)){queued=true;return;}
+   if(document.body.dataset.view==="exam"){status("Cloud update available · finish or leave this exam before syncing");return;}
    const baseRecord={uid,revision:Number(remote.revision),hash:remoteHash};
    apply(remote.payload,baseRecord,false);return;
   }
@@ -115,6 +128,14 @@ async function resolveConflict(useCloud){
  }catch(e){status("Conflict not resolved · both copies retained where available.");}
  finally{busy=false;renderDialog();if(queued)schedule(100);}
 }
+function cooldown(ms){sendUntil=Date.now()+ms;try{root.sessionStorage.setItem("ace-auth-send-until",String(sendUntil));}catch{}}
+function paintAuth(){
+ const b=document.getElementById("cloud-send"),v=document.getElementById("cloud-verify");
+ const left=Math.max(0,Math.ceil((sendUntil-Date.now())/1000));
+ if(b){b.disabled=authBusy||left>0||!navigator.onLine;b.textContent=authBusy?"Sending…":left>0?"Resend in "+left+"s":"Email me a sign-in link or code";}
+ if(v){v.disabled=verifyBusy||!navigator.onLine;v.textContent=verifyBusy?"Verifying…":"Verify sign-in code";}
+ if(left>0&&b){clearTimeout(cooldownTimer);cooldownTimer=setTimeout(paintAuth,1000);}
+}
 function renderDialog(){
  const d=document.getElementById("cloud-dialog");if(!d)return;
  const e=d.querySelector("#cloud-auth");e.replaceChildren();
@@ -123,8 +144,24 @@ function renderDialog(){
  if(!client){add("p","Cloud sync is not configured yet. Local saving and full backup remain available.");}
  else if(!user){
   add("p","Sign in with the same email on each device.");
-  const input=document.createElement("input");input.type="email";input.autocomplete="email";input.placeholder="Email address";input.setAttribute("aria-label","Email address");e.append(input);
-  btn("Email me a sign-in link",async()=>{if(!input.reportValidity()||!input.value)return;try{const {error}=await client.auth.signInWithOtp({email:input.value,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;status("Check your email for the sign-in link.");}catch{status("Could not send link. Check your email or retry.");}});
+  const input=document.createElement("input");input.type="email";input.required=true;input.autocomplete="email";input.placeholder="Email address";input.setAttribute("aria-label","Email address");input.value=authEmail;input.addEventListener("input",()=>{authEmail=input.value;});e.append(input);
+  const send=btn("Email me a sign-in link or code",async()=>{
+   if(authBusy||Date.now()<sendUntil||!navigator.onLine||!input.reportValidity())return;
+   authEmail=input.value.trim();authBusy=true;cooldown(60000);paintAuth();
+   try{const {error}=await client.auth.signInWithOtp({email:authEmail,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;status("Check your latest email. If it contains a code, enter it here to sign in directly in this app.");}
+   catch(error){if(error?.code==="over_email_send_rate_limit"||Number(error?.status)===429)cooldown(60000);status(authFailure(error));}
+   finally{authBusy=false;paintAuth();}
+  });send.id="cloud-send";
+  const details=add("details","");const summary=document.createElement("summary");summary.textContent="Sign in with an email code";details.append(summary);
+  const help=document.createElement("p");help.textContent="If your email contains a one-time code, enter it here. This avoids switching to Safari when using the Home Screen app.";details.append(help);
+  const code=document.createElement("input");code.type="text";code.inputMode="numeric";code.autocomplete="one-time-code";code.maxLength=10;code.placeholder="One-time code";code.setAttribute("aria-label","One-time code");code.value=authCode;code.addEventListener("input",()=>{authCode=code.value;});details.append(code);
+  const verify=document.createElement("button");verify.type="button";verify.id="cloud-verify";verify.textContent="Verify sign-in code";details.append(verify);
+  verify.addEventListener("click",async()=>{
+   if(verifyBusy||!navigator.onLine||!input.reportValidity()||!/^\\d{6,10}$/.test(code.value.trim())){if(!verifyBusy)status("Enter your email and the numeric code from your latest email.");return;}
+   verifyBusy=true;paintAuth();
+   try{const {error}=await client.auth.verifyOtp({email:input.value.trim(),token:code.value.trim(),type:"email"});if(error)throw error;authCode="";}
+   catch(error){status(authFailure(error));}finally{verifyBusy=false;paintAuth();}
+  });paintAuth();
  }else{
   add("p","Signed in: "+(user.email||"Account"));btn("Sync now",()=>schedule(0));
   btn("Sign out",async()=>{if(!confirm("Sign out of cloud sync? Progress stays on this device."))return;await client.auth.signOut();});
@@ -141,7 +178,7 @@ function dialog(){
 }
 async function init(h){
  hooks=h;document.addEventListener("click",e=>{if(e.target.closest("[data-cloud-sync]"))dialog();});
- window.addEventListener("online",()=>schedule(0));window.addEventListener("focus",()=>schedule(0));
+ window.addEventListener("online",()=>{paintAuth();schedule(0);});window.addEventListener("offline",paintAuth);window.addEventListener("focus",()=>schedule(0));
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")schedule(0);else if(user)schedule(0);});
  window.addEventListener("storage",e=>{if(KEYS.includes(e.key)&&e.newValue!==observed[e.key]){stale=true;status("Progress changed in another tab. Reload before studying; export first if you have unsaved work.");}});
  const cfg=root.ACE_CLOUD_CONFIG;if(!cfg?.url||!cfg?.key){if(!failed&&!stale&&!mirrorFailed)status("Local only · cloud not configured");else paint();return;}
