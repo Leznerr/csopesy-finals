@@ -122,3 +122,8 @@
 }
 @media(min-width:781px){.touch-first .native-choice-mark{display:none}.touch-first .native-clock{display:none}}
 @media(max-width:359px){.touch-first .native-clock{display:none}.touch-first .question-panel .question-actions .primary{font-size:.78rem!important}}
+
+@media(max-width:780px){
+ .touch-first .question-panel .question-actions .exam-secondary-actions [data-action=clear-answer]:disabled{opacity:.5}
+ .touch-first .question-meta .flag-button:focus-visible,.touch-first .exam-options>summary:focus-visible{outline-offset:2px}
+}

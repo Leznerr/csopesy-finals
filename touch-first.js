@@ -30,7 +30,7 @@ function keyboardState(){const v=window.visualViewport,el=document.activeElement
 /* Relocate existing controls, never duplicate their actions. Restore on expanded layouts. */
 let placement=null, readingPlacement=null, readingOpen=false;
 const move=(node,dest,moves)=>{if(!node)return;const mark=document.createComment('original position');node.before(mark);moves.push([node,mark]);dest.append(node);};
-function restorePlacement(p){if(!p)return;for(const [node,mark] of p.moves){if(mark.isConnected)mark.replaceWith(node);delete node.dataset.touchMapTrigger;if(node.dataset.action==='clear-answer'){const label=node.querySelector('.study-action-label');if(label)label.textContent='Clear';node.setAttribute('aria-label','Clear');}}for(const item of p.created)item.remove();}
+function restorePlacement(p){if(!p)return;for(const [node,mark] of p.moves){if(mark.isConnected)mark.replaceWith(node);delete node.dataset.touchMapTrigger;if(node.dataset.action==='next'){node.hidden=false;const label=node.querySelector('.study-action-label');if(label)label.textContent='Skip';node.setAttribute('aria-label','Skip');}if(node.dataset.action==='clear-answer'){const label=node.querySelector('.study-action-label');if(label)label.textContent='Clear';node.setAttribute('aria-label','Clear');}}for(const item of p.created)item.remove();}
 function composeExam(){
  const top=main.querySelector('.exam-top'),foot=main.querySelector('.question-actions'),body=main.querySelector('.question-body');
  if(placement&&placement.top!==top)placement=null;
@@ -46,7 +46,7 @@ function composeExam(){
  move(title.querySelector('.exit-note'),list,moves);
  const center=document.createElement('div');center.className='exam-dock-center';foot.insertBefore(center,foot.children[1]);created.push(center);
  move(map,center,moves);if(map)map.dataset.touchMapTrigger='true';
- const secondary=document.createElement('div');secondary.className='exam-secondary-actions';(mobile.matches?foot:body).append(secondary);created.push(secondary);
+ const secondary=document.createElement('div');secondary.className='exam-secondary-actions';(mobile.matches&&foot.querySelector('[data-action=check]')?foot:body).append(secondary);created.push(secondary);
  const clear=foot.querySelector('[data-action="clear-answer"]');move(clear,secondary,moves);
  if(clear){const span=clear.querySelector('.study-action-label');if(span)span.textContent='Clear answer';clear.setAttribute('aria-label','Clear answer');}
  // The checked/unanswered guided modes retain the same check/skip actions.
@@ -79,7 +79,7 @@ document.addEventListener('pointerdown',e=>{const open=main.querySelector('.exam
 
 function syncSecondary(){
  const secondary=main.querySelector('.exam-secondary-actions');if(!secondary||!store.active||view!=='exam')return;
- const foot=main.querySelector('.question-actions'),body=main.querySelector('.question-body'),target=mobile.matches?foot:body;
+ const foot=main.querySelector('.question-actions'),body=main.querySelector('.question-body'),target=mobile.matches&&foot?.querySelector('[data-action=check]')?foot:body;
  if(target&&secondary.parentElement!==target)target.append(secondary);
  const skip=secondary.querySelector('[data-action=next]'),r=store.active;
  if(skip){const answered=E.filled(BY[r.ids[r.index]],r.answers[r.ids[r.index]])>0;skip.hidden=mobile.matches&&answered;const label=skip.querySelector('.study-action-label');if(label)label.textContent=answered?'Check answer':'Skip';skip.setAttribute('aria-label',answered?'Check answer':'Skip');}
