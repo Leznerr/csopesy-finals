@@ -1,6 +1,24 @@
 /* Isolated synthetic auth and data API; never sends real mail or touches production records. */
 const assert=require('node:assert/strict'),{chromium,webkit,devices}=require('playwright');
-const base='http://127.0.0.1:8765/',uid='isolated-test-user';
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const base='http://127.0.0.1:8768/',uid='isolated-test-user';
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+async function startMock(handler){
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const pathname=new URL(req.url,base).pathname;
+   if(pathname==='/__mock_cloud'&&req.method==='POST'){
+    let raw='';for await(const chunk of req)raw+=chunk;
+    const result=await handler(JSON.parse(raw));
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(result));return;
+   }
+   const file=path.resolve(process.cwd(),'.'+(pathname==='/'?'/index.html':pathname));
+   if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);
+  }catch(e){console.error('MOCK_SERVER_FAILURE '+e.message);res.writeHead(500);res.end();}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(8768,'127.0.0.1',resolve);});return server;
+}
 const moduleSource=`
 export function createClient(){
  let callback,session=localStorage.getItem('__test_session')?{user:{id:'isolated-test-user',email:'test@example.invalid'}}:null;
@@ -17,18 +35,23 @@ export function createClient(){
  for(const profile of [{name:'chromium',engine:chromium,options:{viewport:{width:1440,height:900}}},{name:'webkit-mobile',engine:webkit,options:devices['iPhone 13']}]){
   const browser=await profile.engine.launch();let row=null,sends=0,verifies=0,forceRate=true;
   const contexts=[];
-  async function device(){
-   const ctx=await browser.newContext(profile.options);contexts.push(ctx);
-   await ctx.route('https://esm.sh/@supabase/supabase-js@2.49.4',r=>r.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:moduleSource}));
-   await ctx.route(base+'__mock_cloud',async r=>{
-    const body=r.request().postDataJSON();let data=null,error=null;
+  const server=await startMock(async body=>{
+    let data=null,error=null;
     if(body.op==='send'){sends++;await new Promise(r=>setTimeout(r,250));if(forceRate){error={status:429,code:'over_email_send_rate_limit'};forceRate=false;}}
     else if(body.op==='verify'){verifies++;assert.equal(body.payload.token,'123456');assert.equal(body.payload.type,'email');}
     else if(body.op==='get'){assert.equal(body.filters.user_id,uid);data=row;}
     else if(body.op==='insert'){assert.equal(body.values.user_id,uid);if(row)error={code:'23505'};else data=row={revision:1,payload:body.values.payload};}
     else if(body.op==='update'){assert.equal(body.filters.user_id,uid);if(row?.revision===body.filters.revision)data=row={revision:body.values.revision,payload:body.values.payload};}
     else throw Error('Unexpected operation '+body.op);
-    await r.fulfill({json:{data,error}});
+    return {data,error};
+   });
+  async function device(){
+   const ctx=await browser.newContext(profile.options);contexts.push(ctx);
+   await ctx.route('**/*',r=>{
+    const url=r.request().url();
+    if(url==='https://esm.sh/@supabase/supabase-js@2.49.4')return r.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:moduleSource});
+    if(url.startsWith(base))return r.continue();
+    return r.abort();
    });
    const p=await ctx.newPage();await p.goto(base);await p.waitForFunction(()=>ACEProgress.statusText().includes('sign in to sync'));
    return p;
@@ -36,7 +59,13 @@ export function createClient(){
   const open=async p=>{if(profile.name==='webkit-mobile'&&!await p.locator('[data-cloud-sync]').isVisible())await p.locator('#menu-toggle').tap();await p.locator('[data-cloud-sync]').click();await p.locator('#cloud-dialog').waitFor();};
   async function signIn(p,{rate=false}={}){
    await open(p);await p.getByRole('textbox',{name:'Email address'}).fill('test@example.invalid');
-   if(rate){await p.locator('#cloud-send').evaluate(b=>{b.click();b.click();b.click();});await p.waitForFunction(()=>ACEProgress.statusText().includes('Email limit reached'));assert.equal(sends,1);assert.ok(await p.locator('#cloud-send').isDisabled());}
+   if(rate){
+    const send=p.locator('#cloud-send');assert.ok(await send.isEnabled(),'send control initially enabled');
+    await send.evaluate(b=>{b.click();b.click();b.click();});
+    try{await p.waitForFunction(()=>ACEProgress.statusText().includes('Email limit reached'));}
+    catch(e){console.error('MOCK_RATE_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,status:await p.evaluate(()=>ACEProgress.statusText()),online:await p.evaluate(()=>navigator.onLine),disabled:await send.isDisabled(),text:await send.innerText()}));throw e;}
+    assert.equal(sends,1);assert.ok(await send.isDisabled());
+   }
    await p.getByText('Sign in with an email code',{exact:true}).click();await p.getByRole('textbox',{name:'One-time code'}).fill('123456');await p.locator('#cloud-verify').click();
    try{await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));}
    catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),local:await p.evaluate(()=>ACEProgress.capture()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
@@ -57,6 +86,6 @@ export function createClient(){
    assert.equal(await b.evaluate(()=>ACENotes.readCount()),1);
    assert.equal(await b.evaluate(()=>document.documentElement.dataset.reading),'comfortable');
    assert.equal(verifies,2);console.log('MOCK_CLOUD_SYNC_PASS '+profile.name);
-  }finally{for(const c of contexts)await c.close();await browser.close();}
+  }finally{for(const c of contexts)await c.close();await browser.close();await new Promise((resolve,reject)=>{server.close(e=>e?reject(e):resolve());server.closeAllConnections();});}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
