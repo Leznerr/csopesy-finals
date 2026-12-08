@@ -189,8 +189,10 @@ jobs:
           if-no-files-found: error
 
   native-app:
-    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation' || github.ref_name == 'feat/v43-module-study-modes' || github.ref_name == 'feat/v44-module-journey' || github.ref_name == 'feat/v45-calm-module-workspace' || github.ref_name == 'feat/v46-pareto-mastery' || github.ref_name == 'feat/v47-final-exam-fidelity'
+    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation' || github.ref_name == 'feat/v43-module-study-modes' || github.ref_name == 'feat/v44-module-journey' || github.ref_name == 'feat/v45-calm-module-workspace' || github.ref_name == 'feat/v46-pareto-mastery' || github.ref_name == 'feat/v47-final-exam-fidelity' || github.ref_name == 'fix/canvas-exam-fidelity-v48' || github.head_ref == 'fix/canvas-exam-fidelity-v48'
     runs-on: ubuntu-24.04
+    env:
+      ACE_BRANCH: ${{ github.head_ref || github.ref_name }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +201,9 @@ jobs:
           node-version: '22'
       - name: Verify offline shell asset coverage and academic payload identity
         run: |
-          if [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then
+          if [ "$ACE_BRANCH" = 'fix/canvas-exam-fidelity-v48' ]; then
+            baseline=d67f540c29e464c8ed58e8e0bf98f9dcac16bc62
+          elif [ "$ACE_BRANCH" = 'feat/v47-final-exam-fidelity' ]; then
             baseline=c9b7a43a219b92e5e0c9bfec52a2f933585ab7d9
           else
             baseline=28c39b44dfb567dccbe4e50145edff7e3b0af066
@@ -210,7 +214,7 @@ jobs:
           const assert=require('node:assert/strict'),fs=require('node:fs');
           const html=fs.readFileSync('index.html','utf8'),old=fs.readFileSync('/tmp/ace-baseline.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
           const payload=s=>s.match(/<script id="ace-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
-          if(process.env.GITHUB_REF_NAME==='feat/v47-final-exam-fidelity'){
+          if(process.env.ACE_BRANCH==='feat/v47-final-exam-fidelity'){
             const actual=JSON.parse(payload(html)),prior=JSON.parse(payload(old));
             assert.deepEqual(actual.holdout.forms.slice(0,prior.holdout.forms.length),prior.holdout.forms);
             assert.deepEqual(actual.holdout.records.slice(0,prior.holdout.records.length),prior.holdout.records);
@@ -229,11 +233,11 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ace-native-server.log 2>&1 &
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/native-app-browser.cjs
-          if [ "$GITHUB_REF_NAME" != 'feat/native-app-v41' ]; then node tests/mobile-exam-interaction.cjs && node tests/cloud-sync-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v412-correct-mistakes' ] || [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/correction-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/readiness-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ] || [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/module-study-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v44-module-journey' ] || [ "$GITHUB_REF_NAME" = 'feat/v45-calm-module-workspace' ] || [ "$GITHUB_REF_NAME" = 'feat/v46-pareto-mastery' ] || [ "$GITHUB_REF_NAME" = 'feat/v47-final-exam-fidelity' ]; then node tests/module-journey-browser.cjs; fi
+          if [ "$ACE_BRANCH" != 'feat/native-app-v41' ]; then node tests/mobile-exam-interaction.cjs && node tests/cloud-sync-browser.cjs; fi
+          if [ "$ACE_BRANCH" = 'feat/v412-correct-mistakes' ] || [ "$ACE_BRANCH" = 'feat/v42-final-readiness' ] || [ "$ACE_BRANCH" = 'fix/v421-progress-navigation' ] || [ "$ACE_BRANCH" = 'feat/v43-module-study-modes' ] || [ "$ACE_BRANCH" = 'feat/v44-module-journey' ] || [ "$ACE_BRANCH" = 'feat/v45-calm-module-workspace' ] || [ "$ACE_BRANCH" = 'feat/v46-pareto-mastery' ] || [ "$ACE_BRANCH" = 'feat/v47-final-exam-fidelity' ] || [ "$ACE_BRANCH" = 'fix/canvas-exam-fidelity-v48' ]; then node tests/correction-browser.cjs; fi
+          if [ "$ACE_BRANCH" = 'feat/v42-final-readiness' ] || [ "$ACE_BRANCH" = 'fix/v421-progress-navigation' ] || [ "$ACE_BRANCH" = 'feat/v43-module-study-modes' ] || [ "$ACE_BRANCH" = 'feat/v44-module-journey' ] || [ "$ACE_BRANCH" = 'feat/v45-calm-module-workspace' ] || [ "$ACE_BRANCH" = 'feat/v46-pareto-mastery' ] || [ "$ACE_BRANCH" = 'feat/v47-final-exam-fidelity' ] || [ "$ACE_BRANCH" = 'fix/canvas-exam-fidelity-v48' ]; then node tests/readiness-browser.cjs; fi
+          if [ "$ACE_BRANCH" = 'feat/v43-module-study-modes' ] || [ "$ACE_BRANCH" = 'feat/v44-module-journey' ] || [ "$ACE_BRANCH" = 'feat/v45-calm-module-workspace' ] || [ "$ACE_BRANCH" = 'feat/v46-pareto-mastery' ] || [ "$ACE_BRANCH" = 'feat/v47-final-exam-fidelity' ] || [ "$ACE_BRANCH" = 'fix/canvas-exam-fidelity-v48' ]; then node tests/module-study-browser.cjs; fi
+          if [ "$ACE_BRANCH" = 'feat/v44-module-journey' ] || [ "$ACE_BRANCH" = 'feat/v45-calm-module-workspace' ] || [ "$ACE_BRANCH" = 'feat/v46-pareto-mastery' ] || [ "$ACE_BRANCH" = 'feat/v47-final-exam-fidelity' ] || [ "$ACE_BRANCH" = 'fix/canvas-exam-fidelity-v48' ]; then node tests/module-journey-browser.cjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
