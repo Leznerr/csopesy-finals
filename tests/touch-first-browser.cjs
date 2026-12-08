@@ -6,7 +6,7 @@ for(const theme of ['light','dark'])for(const width of [320,390,768,1024,1440]){
  const compact=width<=1100,phone=width<=780,tab=p.locator('.touch-nav');
  assert.equal(await tab.isVisible(),phone);
  if(phone){
-  for(const [key,v] of [['lessons','lessons'],['topic','topic'],['academy','academy'],['mocks','mocks'],['home','home']]){await p.locator('[data-touch-nav="'+key+'"]').tap();assert.equal(await p.evaluate(()=>view),v);assert.equal(await p.locator('[data-touch-nav="'+key+'"]').getAttribute('aria-current'),'page');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),key+' overflow '+width);}
+  for(const [key,v] of [['lessons','lessons'],['topic','topic'],['academy','academy'],['mocks','mocks'],['history','history'],['home','home']]){await p.locator('[data-touch-nav="'+key+'"]').tap();assert.equal(await p.evaluate(()=>view),v);assert.equal(await p.locator('[data-touch-nav="'+key+'"]').getAttribute('aria-current'),'page');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),key+' overflow '+width);}
   const targets=await tab.locator('button').evaluateAll(bs=>bs.map(b=>({w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height})));assert.ok(targets.every(x=>x.w>=44&&x.h>=44));
   await p.screenshot({path:'browser-evidence/touch-home-'+theme+'-'+width+'.png',fullPage:false});
   await p.locator('[data-touch-nav=mocks]').tap();

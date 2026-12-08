@@ -79,7 +79,7 @@
  .touch-first.menu-open .app-header nav{grid-template-columns:1fr;max-height:48dvh;gap:2px}
  .touch-first.menu-open .app-header .rail-foot{max-height:26dvh;overflow:auto;grid-template-columns:1fr;gap:2px;padding:8px 0}
  .touch-first.menu-open .app-header nav .nav{min-height:48px}
- .touch-first .touch-nav{position:fixed;inset:auto 0 0;z-index:35;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--panel);border-top:1px solid var(--line);padding:5px max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));box-shadow:none}
+ .touch-first .touch-nav{position:fixed;inset:auto 0 0;z-index:35;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;background:var(--panel);border-top:1px solid var(--line);padding:5px max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));box-shadow:none}
  .touch-first[data-view=exam] .touch-nav,.touch-first.touch-keyboard .touch-nav{display:none}
  .touch-nav .touch-tab{border:0;background:none;color:var(--muted);border-radius:0;min-height:62px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:5px 2px;line-height:1.3;font-size:.75rem;font-weight:550;white-space:normal;text-align:center}
  .touch-nav .touch-tab svg{width:22px;height:22px;flex:none}.touch-nav .touch-tab.active{color:var(--accent);font-weight:700}.touch-nav .touch-tab.active svg{stroke-width:2.25}.touch-nav .touch-tab:focus-visible{outline-offset:-3px}
@@ -174,3 +174,5 @@
  .touch-first .touch-nav{position:static}
 }
 @media(prefers-reduced-motion:reduce){.touch-first .touch-sheet,.touch-first .touch-nav,.touch-first .question-panel .question-actions{animation:none!important;transition:none!important}}
+
+@media(max-width:360px){.touch-nav .touch-tab{font-size:.68rem;letter-spacing:-.02em;padding-inline:1px}}

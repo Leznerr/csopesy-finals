@@ -7,7 +7,10 @@ const base='http://127.0.0.1:8765/';fs.mkdirSync('native-evidence',{recursive:tr
  await p.goto(base);await p.waitForFunction(()=>!!window.ACEReadiness?.current);await p.evaluate(t=>{store.theme=t;save();render()},theme);
  const shot=async n=>{await p.screenshot({path:'native-evidence/readiness-'+profile.name+'-'+theme+'-'+n+'.png',animations:'disabled',fullPage:true});const m=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.ok(m.scroll-m.width<=2,JSON.stringify(m));};
  assert.equal(await p.locator('.rd-hero').count(),1);await p.locator('.rd-hero [data-action=history]').click();
- assert.equal(await p.evaluate(()=>view),'history');assert.equal(await p.locator('.rd-ring strong').innerText(),'0/5');
+ assert.equal(await p.evaluate(()=>view),'history');
+ const progressTab=p.locator('[data-touch-nav=history]');assert.equal(await progressTab.getAttribute('aria-current'),'page');assert.equal(await p.locator('.touch-tab.active').count(),1);assert.equal(await p.locator('[data-touch-nav=academy]').getAttribute('aria-current'),null);
+ if(await progressTab.isVisible()){assert.ok(await progressTab.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44;}));await p.locator('[data-touch-nav=home]').click();await progressTab.click();assert.equal(await p.evaluate(()=>view),'history');assert.equal(await progressTab.getAttribute('aria-current'),'page');}
+ assert.equal(await p.locator('.rd-ring strong').innerText(),'0/5');
  assert.equal(await p.locator('#cloud-sync-inline').count(),1);await shot('empty');
  assert.equal(await p.evaluate(()=>ACEReadiness.current().freshPct),null);
  await p.locator('.rd-module summary').first().click();assert.ok(await p.locator('.rd-module[open] .rd-concept').first().isVisible());await shot('module');
