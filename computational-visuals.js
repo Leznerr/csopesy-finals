@@ -73,7 +73,7 @@ function given(q,{strict=false}={}){
   const layout=table(["Field","Byte offset (decimal)","Size (bytes)"],p.fields.map(f=>[f.name,f.offset,f.width]),"PCB layout");
   return '<section class="vc-given" aria-label="PCB input data"><p>Foundational PCB drill. Assume '+esc(p.endian)+'-endian byte order, packed layout, no padding. Enter unsigned decimal values.</p>'+layout+rawByteTable(p.fields.flatMap(f=>f.bytes))+'</section>';
  }
- if(/^G3:pcbexam:\d+:\d+$/.test(q.id)){
+ if(/^(?:G3:pcbexam|C48:pcb64):\d+:\d+$/.test(q.id)){
   const c=String(q.context??""),mark="Raw memory dump (increasing byte offsets):\n",i=c.indexOf(mark);
   if(i>=0){const lines=c.slice(i+mark.length).split("\n"),head=lines.shift().split(" | "),rows=lines.map(l=>l.split(" | "));if(head.length===17&&rows.length===4&&rows.every(r=>r.length===17&&r.slice(1).every(b=>/^[0-9A-F]{2}$/.test(b))))return '<section class="vc-given" aria-label="PCB input data"><pre class="context">'+esc(c.slice(0,i).trim())+'</pre>'+table(head,rows,"Raw memory dump (increasing byte offsets)")+'</section>';}
  }
