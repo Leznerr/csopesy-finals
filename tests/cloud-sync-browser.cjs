@@ -1,0 +1,56 @@
+/* Isolated synthetic auth and data API; never sends real mail or touches production records. */
+const assert=require('node:assert/strict'),{chromium,webkit,devices}=require('playwright');
+const base='http://127.0.0.1:8765/',uid='isolated-test-user';
+const moduleSource=`
+export function createClient(){
+ let callback,session=localStorage.getItem('__test_session')?{user:{id:'isolated-test-user',email:'test@example.invalid'}}:null;
+ async function call(body){const r=await fetch('/__mock_cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json();}
+ return {auth:{
+ onAuthStateChange(fn){callback=fn;setTimeout(()=>fn('INITIAL_SESSION',session),0);},
+ async signInWithOtp(payload){return call({op:'send',payload});},
+ async verifyOtp(payload){const result=await call({op:'verify',payload});if(!result.error){localStorage.setItem('__test_session','yes');session={user:{id:'isolated-test-user',email:'test@example.invalid'}};callback('SIGNED_IN',session);}return result;},
+ async signOut(){localStorage.removeItem('__test_session');session=null;callback('SIGNED_OUT',null);}
+ },from(){let op='get',values=null,filters={};const q={select(){return q;},eq(key,v){filters[key]=v;return q;},insert(v){op='insert';values=v;return q;},update(v){op='update';values=v;return q;},maybeSingle(){return call({op,values,filters});}};return q;}};
+}
+`;
+(async()=>{
+ for(const profile of [{name:'chromium',engine:chromium,options:{viewport:{width:1440,height:900}}},{name:'webkit-mobile',engine:webkit,options:devices['iPhone 13']}]){
+  const browser=await profile.engine.launch();let row=null,sends=0,verifies=0,forceRate=true;
+  const contexts=[];
+  async function device(){
+   const ctx=await browser.newContext(profile.options);contexts.push(ctx);
+   await ctx.route('https://esm.sh/@supabase/supabase-js@2.49.4',r=>r.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:moduleSource}));
+   await ctx.route(base+'__mock_cloud',async r=>{
+    const body=r.request().postDataJSON();let data=null,error=null;
+    if(body.op==='send'){sends++;await new Promise(r=>setTimeout(r,250));if(forceRate){error={status:429,code:'over_email_send_rate_limit'};forceRate=false;}}
+    else if(body.op==='verify'){verifies++;assert.equal(body.payload.token,'123456');assert.equal(body.payload.type,'email');}
+    else if(body.op==='get'){assert.equal(body.filters.user_id,uid);data=row;}
+    else if(body.op==='insert'){assert.equal(body.values.user_id,uid);if(row)error={code:'23505'};else data=row={revision:1,payload:body.values.payload};}
+    else if(body.op==='update'){assert.equal(body.filters.user_id,uid);if(row?.revision===body.filters.revision)data=row={revision:body.values.revision,payload:body.values.payload};}
+    else throw Error('Unexpected operation '+body.op);
+    await r.fulfill({json:{data,error}});
+   });
+   const p=await ctx.newPage();await p.goto(base);await p.waitForFunction(()=>ACEProgress.statusText().includes('sign in to sync'));
+   return p;
+  }
+  const open=async p=>{if(profile.name==='webkit-mobile'&&!await p.locator('[data-cloud-sync]').isVisible())await p.locator('#menu-toggle').tap();await p.locator('[data-cloud-sync]').click();await p.locator('#cloud-dialog').waitFor();};
+  async function signIn(p,{rate=false}={}){
+   await open(p);await p.getByRole('textbox',{name:'Email address'}).fill('test@example.invalid');
+   if(rate){await p.locator('#cloud-send').evaluate(b=>{b.click();b.click();b.click();});await p.waitForFunction(()=>ACEProgress.statusText().includes('Email limit reached'));assert.equal(sends,1);assert.ok(await p.locator('#cloud-send').isDisabled());}
+   await p.getByText('Sign in with an email code',{exact:true}).click();await p.getByRole('textbox',{name:'One-time code'}).fill('123456');await p.locator('#cloud-verify').click();
+   await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));
+   if(await p.locator('#cloud-dialog[open]').count())await p.locator('#cloud-close').click();
+  }
+  try{
+   const a=await device();await signIn(a,{rate:true});
+   await a.evaluate(()=>{const n={seen:{banker:true},last:{'08':'banker'},module:'08'};if(!ACEProgress.write('ace-notes-reading-v1',JSON.stringify(n)))throw Error('notes save failed');if(!ACEProgress.write('csopesy-reading-v1',JSON.stringify({density:'comfortable',font:'inter',emphasis:true})))throw Error('reading save failed');});
+   await a.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));
+   assert.equal(row.payload.data['ace-notes-reading-v1'].seen.banker,true);
+   assert.equal(row.payload.data['csopesy-reading-v1'].density,'comfortable');
+   const b=await device();await signIn(b);
+   assert.equal(await b.evaluate(()=>ACEProgress.capture().data['ace-notes-reading-v1'].seen.banker),true);
+   assert.equal(await b.evaluate(()=>ACEProgress.capture().data['csopesy-reading-v1'].density),'comfortable');
+   assert.equal(verifies,2);console.log('MOCK_CLOUD_SYNC_PASS '+profile.name);
+  }finally{for(const c of contexts)await c.close();await browser.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});
