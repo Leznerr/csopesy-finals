@@ -3,6 +3,8 @@
 'use strict';
 const root=document.documentElement, standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const release=document.querySelector('meta[name="ace-release"]')?.content||'unknown';
+const sidebarRelease=document.getElementById('sidebar-release');
+if(sidebarRelease)sidebarRelease.textContent=release==='unknown'?'Version unknown':'v'+release;
 let registration=null, deferred=null, ready=false, failed=false, pending=false, checking=false, updateMessage='';
 const observedRegistrations=new WeakSet(),observedWorkers=new WeakSet();
 function mode(){root.dataset.appMode=standalone()?'standalone':'browser';}
