@@ -30,11 +30,11 @@ function keyboardState(){const v=window.visualViewport,el=document.activeElement
 /* Relocate existing controls, never duplicate their actions. Restore on expanded layouts. */
 let placement=null, readingPlacement=null, readingOpen=false;
 const move=(node,dest,moves)=>{if(!node)return;const mark=document.createComment('original position');node.before(mark);moves.push([node,mark]);dest.append(node);};
-function restorePlacement(p){if(!p)return;for(const [node,mark] of p.moves){if(mark.isConnected)mark.replaceWith(node);delete node.dataset.touchMapTrigger;if(node.dataset.action==='next'){node.hidden=false;const label=node.querySelector('.study-action-label');if(label)label.textContent='Skip';node.setAttribute('aria-label','Skip');}if(node.dataset.action==='clear-answer'){const label=node.querySelector('.study-action-label');if(label)label.textContent='Clear';node.setAttribute('aria-label','Clear');}}for(const item of p.created)item.remove();}
+function restorePlacement(p){if(!p)return;for(const [node,mark] of p.moves){if(mark.isConnected)mark.replaceWith(node);delete node.dataset.touchMapTrigger;if(node.dataset.action==='next'){node.hidden=false;const label=node.querySelector('.study-action-label');if(label)label.textContent='Skip';node.setAttribute('aria-label','Skip');}if(node.dataset.action==='clear-answer'){node.hidden=false;const label=node.querySelector('.study-action-label');if(label)label.textContent='Clear';node.setAttribute('aria-label','Clear');}}for(const item of p.created)item.remove();}
 function composeExam(){
  const top=main.querySelector('.exam-top'),foot=main.querySelector('.question-actions'),body=main.querySelector('.question-body');
  if(placement&&placement.top!==top)placement=null;
- if(!compact.matches||!top||!foot||!body){restorePlacement(placement);placement=null;return;}
+ if(!compact.matches||!top||!foot||!body){restorePlacement(placement);foot?.classList.remove('native-compact-dock');const check=foot?.querySelector('[data-action=check] .study-action-label');if(check)check.textContent='Check answer';placement=null;return;}
  if(placement)return;
  const moves=[],created=[],actions=top.querySelector('.exam-top-actions'),title=top.querySelector('.exam-top-title'),map=mapTrigger();
  const options=document.createElement('details');options.className='exam-options';
@@ -68,7 +68,7 @@ function composeReading(){
  if(!mobile.matches||!page||!toolbar){restorePlacement(readingPlacement);readingPlacement=null;return;}
  if(readingPlacement)return;
  const moves=[],created=[],picker=document.createElement('details');picker.className='reading-picker';
- const summary=document.createElement('summary');summary.textContent='Choose module or topic';picker.append(summary);
+ const summary=document.createElement('summary');summary.innerHTML=navIcon('map')+'<span>Browse topics</span>';summary.setAttribute('aria-label','Choose module or topic');picker.append(summary);
  toolbar.before(picker);created.push(picker);
  move(toolbar,picker,moves);move(page.querySelector('#ln-search-panel'),picker,moves);
  picker.open=readingOpen||!!page.querySelector('#ln-query');
@@ -81,8 +81,14 @@ function syncSecondary(){
  const secondary=main.querySelector('.exam-secondary-actions');if(!secondary||!store.active||view!=='exam')return;
  const foot=main.querySelector('.question-actions'),body=main.querySelector('.question-body'),target=mobile.matches&&foot?.querySelector('[data-action=check]')?foot:body;
  if(target&&secondary.parentElement!==target)target.append(secondary);
- const skip=secondary.querySelector('[data-action=next]'),r=store.active;
- if(skip){const answered=E.filled(BY[r.ids[r.index]],r.answers[r.ids[r.index]])>0;skip.hidden=mobile.matches&&answered;const label=skip.querySelector('.study-action-label');if(label)label.textContent=answered?'Check answer':'Skip';skip.setAttribute('aria-label',answered?'Check answer':'Skip');}
+ const skip=secondary.querySelector('[data-action=next]'),clear=secondary.querySelector('[data-action=clear-answer]'),r=store.active;
+ const answered=E.filled(BY[r.ids[r.index]],r.answers[r.ids[r.index]])>0;
+ const inline=mobile.matches&&!!foot?.querySelector('[data-action=check]')&&!!skip;
+ foot?.classList.toggle('native-compact-dock',inline);
+ if(clear)clear.hidden=inline&&!answered;
+ if(skip){skip.hidden=mobile.matches&&answered;const label=skip.querySelector('.study-action-label');if(label)label.textContent=answered?'Check answer':'Skip';skip.setAttribute('aria-label',answered?'Check answer':'Skip');}
+ const check=foot?.querySelector('[data-action=check] .study-action-label');if(check)check.textContent=mobile.matches?'Check':'Check answer';
+ const next=foot?.querySelector(':scope > div:not(.exam-secondary-actions) > [data-action=next] .study-action-label');if(next&&guidedRun(r))next.textContent=mobile.matches?'Next':'Continue';
 }
 const originalUpdateProgress=updateProgress;updateProgress=function(){originalUpdateProgress();syncSecondary();};
 function layout(){updateTabs();composeExam();composeReading();syncSecondary();const menu=document.getElementById('menu-toggle');if(menu){const span=menu.querySelector('.study-action-label');if(span)span.textContent='More';menu.setAttribute('aria-label','More navigation and settings');}if(dialog&&(view!=='exam'||!compact.matches||store.active?.id!==openedRun))closeMap({restore:false});if(view!=='exam'||!store.active){root.style.removeProperty('--touch-exam-dock');resizeWatch?.disconnect();resizeWatch=null;return;}if(compact.matches)main.getAnimations?.().forEach(a=>a.cancel());const footer=document.querySelector('.question-panel .question-actions');if(footer){resizeWatch?.disconnect();const size=()=>{root.style.setProperty('--touch-exam-dock',Math.ceil(footer.getBoundingClientRect().height)+'px');};size();if(window.ResizeObserver){resizeWatch=new ResizeObserver(size);resizeWatch.observe(footer);}}if(compact.matches){mapLabel(!!dialog);const next=footer?.querySelector('[data-action=next]'),r=store.active;if(next&&!guidedRun(r)){const span=next.querySelector('.study-action-label');if(span)span.textContent='Next';else next.textContent='Next';next.setAttribute('aria-label','Next');}const f=document.querySelector('.question-meta [data-action=flag]');if(f){const span=f.querySelector('.study-action-label');if(span)span.textContent=f.getAttribute('aria-pressed')==='true'?'Flagged':'Flag';}}else if(!dialog){const next=footer?.querySelector('[data-action=next]');if(next&&!guidedRun(store.active)){const span=next.querySelector('.study-action-label');if(span)span.textContent='Continue';next.setAttribute('aria-label','Continue');}const f=document.querySelector('.question-meta [data-action=flag]');if(f){const span=f.querySelector('.study-action-label');if(span)span.textContent=f.getAttribute('aria-pressed')==='true'?'Flagged':'Flag for review';}mapLabel(navigatorOpen||!!document.querySelector('.focus-map[open]'));}keyboardState();}
