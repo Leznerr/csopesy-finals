@@ -40,3 +40,9 @@ console.log('Extended reading progress backup and authentication error checks pa
 for(const code of ['123456','000000',' 123456 ','1234567890'])assert.equal(validAuthCode(code),true);
 for(const code of ['12345','12345678901','abc123','123 456','',String.fromCharCode(92)+'dddddd'])assert.equal(validAuthCode(code),false);
 console.log('Numeric email code validation checks passed');
+
+const pristineMetrics=state([],{[drafts]:{lastTopic:'metrics',metrics:{mode:'learn',step:0,config:{},draft:{},answers:{},attemptSeed:1}}});
+assert.equal(meaningful(pristineMetrics),false,'initial Academy session is not user progress');
+assert.equal(decide(pristineMetrics,row(4,one),null,'u1','fresh','one'),'pull');
+assert.equal(meaningful(state([],{[drafts]:{lastTopic:'metrics',metrics:{mode:'learn',step:1,config:{},draft:{},answers:{},attemptSeed:1}}})),true);
+assert.equal(meaningful(state([],{[drafts]:{lastTopic:'metrics',metrics:{mode:'practice',step:0,config:{},draft:{},answers:{},attemptSeed:1,exercise:{answers:[]}}}})),true);

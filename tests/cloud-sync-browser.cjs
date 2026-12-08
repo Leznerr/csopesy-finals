@@ -39,18 +39,23 @@ export function createClient(){
    if(rate){await p.locator('#cloud-send').evaluate(b=>{b.click();b.click();b.click();});await p.waitForFunction(()=>ACEProgress.statusText().includes('Email limit reached'));assert.equal(sends,1);assert.ok(await p.locator('#cloud-send').isDisabled());}
    await p.getByText('Sign in with an email code',{exact:true}).click();await p.getByRole('textbox',{name:'One-time code'}).fill('123456');await p.locator('#cloud-verify').click();
    try{await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));}
-   catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
+   catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),local:await p.evaluate(()=>ACEProgress.capture()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
    if(await p.locator('#cloud-dialog[open]').count())await p.locator('#cloud-close').click();
   }
   try{
    const a=await device();await signIn(a,{rate:true});
-   await a.evaluate(()=>{const n={seen:{banker:true},last:{'08':'banker'},module:'08'};if(!ACEProgress.write('ace-notes-reading-v1',JSON.stringify(n)))throw Error('notes save failed');if(!ACEProgress.write('csopesy-reading-v1',JSON.stringify({density:'comfortable',font:'inter',emphasis:true})))throw Error('reading save failed');});
+   await a.evaluate(()=>go('lessons'));const topicId=await a.evaluate(()=>ACENotes.current().id);
+   await a.locator('[data-notes=complete]').click();
+   assert.equal(await a.evaluate(()=>ACENotes.readCount()),1);
+   await a.evaluate(()=>{if(!ACEProgress.write('csopesy-reading-v1',JSON.stringify({density:'comfortable',font:'inter',emphasis:true})))throw Error('reading save failed');});
    await a.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));
-   assert.equal(row.payload.data['ace-notes-reading-v1'].seen.banker,true);
+   assert.equal(row.payload.data['ace-notes-reading-v1'].seen[topicId],true);
    assert.equal(row.payload.data['csopesy-reading-v1'].density,'comfortable');
    const b=await device();await signIn(b);
-   assert.equal(await b.evaluate(()=>ACEProgress.capture().data['ace-notes-reading-v1'].seen.banker),true);
+   assert.equal(await b.evaluate(id=>ACEProgress.capture().data['ace-notes-reading-v1'].seen[id],topicId),true);
    assert.equal(await b.evaluate(()=>ACEProgress.capture().data['csopesy-reading-v1'].density),'comfortable');
+   assert.equal(await b.evaluate(()=>ACENotes.readCount()),1);
+   assert.equal(await b.evaluate(()=>document.documentElement.dataset.reading),'comfortable');
    assert.equal(verifies,2);console.log('MOCK_CLOUD_SYNC_PASS '+profile.name);
   }finally{for(const c of contexts)await c.close();await browser.close();}
  }

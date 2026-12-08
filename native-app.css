@@ -82,3 +82,43 @@
  #native-app-dialog p{margin-bottom:9px}
  #native-app-dialog .native-sheet-head button{border-radius:12px}
 }
+
+/* v4.1.1: phone-specific exam interaction rhythm. The existing action engine remains authoritative. */
+@media(max-width:780px){
+ body.touch-first[data-view=exam] .exam-top{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:8px;margin-bottom:12px;gap:8px}
+ .touch-first .exam-options>summary{gap:6px;min-height:44px;min-width:44px;padding-inline:10px}
+ .touch-first .exam-options>summary .study-icon{width:19px;height:19px}
+ .touch-first .native-clock{display:inline-flex;align-items:center;color:var(--muted)}
+ .touch-first .native-clock .study-icon{width:16px;height:16px}
+ .touch-first .question-panel .cm-exam-progress{margin:0 0 8px}
+ .touch-first .cm-exam-progress-label{margin-bottom:5px;font-size:.78rem}
+ .touch-first .cm-exam-progress progress{height:5px}
+ html body.touch-first .question-panel .question-meta{background:transparent;padding:0 0 6px;margin:0 0 16px;border-bottom:0;min-height:44px}
+ .touch-first .question-meta .flag-button{min-width:44px;border-color:transparent;background:transparent;border-radius:12px}
+ .touch-first .question-meta .flag-button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+ html body.touch-first .question-body h3#question-title{line-height:1.4;margin-bottom:18px;letter-spacing:-.02em}
+ html body.touch-first .question-panel .choice{min-height:60px;padding:13px 12px;gap:11px;margin-bottom:9px;border-radius:14px}
+ .touch-first .question-panel .choice-text{flex:1;line-height:1.5;min-width:0}
+ .touch-first .native-choice-mark{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center;flex:none;opacity:.65}
+ .touch-first .native-choice-mark svg{width:14px;height:14px;visibility:hidden}
+ .touch-first .choice:has(input:checked) .native-choice-mark{background:var(--accent);border-color:var(--accent);color:var(--bg);opacity:1}
+ .touch-first .choice:has(input:checked) .native-choice-mark svg{visibility:visible}
+ .touch-first .choice:has(input[type=checkbox]) .native-choice-mark{border-radius:5px}
+ .touch-first .question-body .worksheet-tip{margin:12px 0;font-size:.8rem;line-height:1.45}
+ body.touch-first[data-view=exam] .question-panel .question-actions{grid-template-columns:minmax(0,.82fr) minmax(0,.92fr) minmax(0,1.6fr);gap:5px 8px;padding-top:8px;box-shadow:0 -4px 16px rgb(0 0 0 / .07)}
+ .touch-first .question-panel .question-actions .study-action{min-height:52px!important}
+ .touch-first .question-panel .question-actions :is([data-action=prev],[data-touch-map-trigger]){flex-direction:column;gap:3px;justify-content:center;border:0;background:transparent;font-size:.72rem!important}
+ .touch-first .question-panel .question-actions :is([data-action=prev],[data-touch-map-trigger]) .study-icon{display:block!important;width:21px;height:21px}
+ .touch-first .question-panel .question-actions .primary{font-size:.84rem!important;gap:6px;flex-wrap:nowrap}
+ .touch-first .question-panel .question-actions .primary .study-icon{display:block!important;width:18px;height:18px}
+ .touch-first .question-panel .question-actions .exam-secondary-actions{grid-column:1/-1;grid-row:1;justify-content:space-between;gap:8px;margin:0;padding-bottom:4px;border-bottom:1px solid var(--line)}
+ .touch-first .question-panel .question-actions .exam-secondary-actions[hidden]{display:none!important}
+ .touch-first .question-panel .question-actions .exam-secondary-actions .study-action{min-height:44px!important;width:auto!important;padding:5px 10px!important;font-size:.8rem!important;gap:6px;color:var(--muted);border:0;background:transparent}
+ .touch-first .question-panel .question-actions .exam-secondary-actions .study-action[hidden]{display:none!important}
+ .touch-first .question-panel .question-actions .exam-secondary-actions .study-icon{display:block!important;width:17px;height:17px}
+ .touch-first .question-panel .question-actions .exam-secondary-actions [data-action=next],.touch-first .question-panel .question-actions .exam-secondary-actions [data-action=finish-round]{margin-left:auto}
+ .touch-first .touch-sheet-head [data-touch-close]{display:inline-flex;align-items:center;gap:6px;min-height:44px;border-radius:12px}
+ .touch-first .touch-sheet-head [data-touch-close] .study-icon{width:17px;height:17px}
+}
+@media(min-width:781px){.touch-first .native-choice-mark{display:none}.touch-first .native-clock{display:none}}
+@media(max-width:359px){.touch-first .native-clock{display:none}.touch-first .question-panel .question-actions .primary{font-size:.78rem!important}}
