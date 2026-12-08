@@ -1,7 +1,9 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation, feat/v43-module-study-modes, feat/v44-module-journey, feat/v45-calm-module-workspace, feat/v46-pareto-mastery, feat/v47-final-exam-fidelity]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation, feat/v43-module-study-modes, feat/v44-module-journey, feat/v45-calm-module-workspace, feat/v46-pareto-mastery, feat/v47-final-exam-fidelity, fix/canvas-exam-fidelity-v48]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +35,7 @@ jobs:
           node tests/responsive-study-polish.cjs
           node tests/lecture-notes-browser.cjs
           node tests/touch-first-browser.cjs
+          node tests/canvas-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

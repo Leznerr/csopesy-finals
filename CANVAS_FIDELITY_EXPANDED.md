@@ -27,3 +27,6 @@ Across 14 seeds, independent prompt-derived reference calculations now exercise 
 
 ## Complete generated skill-record sample
 The final four subproblem types (two multilevel/bit-index cases, combined TLB/fault EAT, compaction) have independent expected-value calculations. All 1820 generated skill records and 21546 answer fields across 14 seeds are covered, with zero mismatches. Coverage is of the new C48 skill assessment samples, not all legacy questions or every possible seed. Compaction reference assumes packing from the low-address end, as conventionally taught.
+
+## Release-gate repair
+The existing GitHub Actions push trigger omitted the v4.8 branch entirely. Add that branch and main-targeted PRs to the trigger, and add a dedicated Canvas mixed-mock browser test at mobile/desktop widths and both themes, including answer persistence across reload, deadline continuity, deferred feedback, submission/history and overflow. Keep both previous timed buttons under the legacy card to preserve older tests and study paths. Original embedded academic payload is byte-identical to main; all 32 linked assets are in the precache list (source inspection). No browser/CI pass claimed before actual run results.
