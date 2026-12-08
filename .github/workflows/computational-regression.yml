@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41, fix/v411-progress-sync, feat/v412-correct-mistakes, feat/v42-final-readiness, fix/v421-progress-navigation, feat/v43-module-study-modes]
   workflow_dispatch:
 permissions:
   contents: read
@@ -186,7 +186,7 @@ jobs:
           if-no-files-found: error
 
   native-app:
-    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation'
+    if: github.ref_name == 'feat/native-app-v41' || github.ref_name == 'fix/v411-progress-sync' || github.ref_name == 'feat/v412-correct-mistakes' || github.ref_name == 'feat/v42-final-readiness' || github.ref_name == 'fix/v421-progress-navigation' || github.ref_name == 'feat/v43-module-study-modes'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -216,8 +216,9 @@ jobs:
           for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/native-app-browser.cjs
           if [ "$GITHUB_REF_NAME" != 'feat/native-app-v41' ]; then node tests/mobile-exam-interaction.cjs && node tests/cloud-sync-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v412-correct-mistakes' ] || [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ]; then node tests/correction-browser.cjs; fi
-          if [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ]; then node tests/readiness-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v412-correct-mistakes' ] || [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ]; then node tests/correction-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v42-final-readiness' ] || [ "$GITHUB_REF_NAME" = 'fix/v421-progress-navigation' ] || [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ]; then node tests/readiness-browser.cjs; fi
+          if [ "$GITHUB_REF_NAME" = 'feat/v43-module-study-modes' ]; then node tests/module-study-browser.cjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
