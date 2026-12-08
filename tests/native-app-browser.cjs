@@ -53,6 +53,7 @@ const profiles=[{name:'iphone-se',engine:webkit,options:devices['iPhone SE']},{n
    await p.locator('.native-app-settings').click();await p.locator('#native-app-dialog').waitFor();
    assert.equal(await p.locator('#native-release').innerText(),'Installed page version · v4.5');
    assert.equal(await p.evaluate(()=>ACENativeApp.release),await p.locator('meta[name=ace-release]').getAttribute('content'));
+   assert.equal(await p.locator('#sidebar-release').textContent(),'v'+await p.locator('meta[name=ace-release]').getAttribute('content'));
    assert.match(await p.locator('#native-offline-status').innerText(),/Ready for offline/);
    await shot('app-settings');
    await p.locator('[data-native-close]').click();
