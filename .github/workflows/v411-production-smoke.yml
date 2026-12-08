@@ -1,0 +1,187 @@
+name: v4.1.1 production PWA smoke
+on:
+  push:
+    branches: [validation/v411-production-smoke]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 37e63b527d8b1f5e1cb5948c86b4df9ea0ce3491
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Check live deployment, PWA, offline and exam continuity
+        run: |
+          node <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),net=require('node:net'),crypto=require('node:crypto');
+          const {chromium,webkit,devices}=require('playwright');
+          const base='https://leznerr.github.io/csopesy-finals/',host=new URL(base).hostname;
+          const release='37e63b527d8b1f5e1cb5948c86b4df9ea0ce3491',out='production-evidence';fs.mkdirSync(out,{recursive:true});
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const files=fs.readFileSync('sw.js','utf8').match(/const FILES=\[([^\]]+)\]/)[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1));
+          const assets=[...new Set([...files,'sw.js'])];
+          async function verifyAssets(){
+           for(let attempt=1;attempt<=12;attempt++){
+            const report=await Promise.all(assets.map(async file=>{
+             const expected=hash(fs.readFileSync(file.split('?')[0]));
+             try{const url=new URL(file,base);url.searchParams.set('release',release);const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000)});const actual=hash(Buffer.from(await r.arrayBuffer()));return {file,status:r.status,expected,actual,match:r.ok&&expected===actual};}
+             catch(e){return {file,match:false,error:e.message};}
+            }));
+            fs.writeFileSync(out+'/asset-integrity.json',JSON.stringify({release,attempt,report},null,2));
+            console.log('PRODUCTION_ASSETS '+JSON.stringify({attempt,total:report.length,passed:report.filter(x=>x.match).length,failed:report.filter(x=>!x.match)}));
+            if(report.every(x=>x.match))return;
+            if(attempt<12)await new Promise(r=>setTimeout(r,10000));
+           }
+           assert.fail('Live asset identity check failed');
+          }
+          // A dedicated proxy allows genuine origin disconnection without changing production.
+          // Closing CONNECT tunnels also prevents reuse of existing TLS connections.
+          async function makeProxy(){
+           let offline=false,blocked=0;const sockets=new Set();
+           const track=s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));s.on('error',()=>{});return s;};
+           const server=http.createServer((req,res)=>{blocked++;res.writeHead(503);res.end();});
+           server.on('connection',track);
+           server.on('connect',(req,client,head)=>{
+            if(offline||req.url!==host+':443'){blocked++;client.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');return;}
+            const upstream=track(net.connect(443,host));
+            upstream.on('connect',()=>{if(offline){upstream.destroy();client.destroy();return;}client.write('HTTP/1.1 200 Connection Established\r\n\r\n');if(head.length)upstream.write(head);upstream.pipe(client);client.pipe(upstream);});
+            upstream.on('error',()=>client.destroy());client.on('close',()=>upstream.destroy());upstream.on('close',()=>client.destroy());
+           });
+           await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+           return {url:'http://127.0.0.1:'+server.address().port,disconnect(){offline=true;for(const s of sockets)s.destroy();},blocked:()=>blocked,close:async()=>{for(const s of sockets)s.destroy();await new Promise(r=>server.close(r));}};
+          }
+          const profiles=[{name:'iphone-se',engine:webkit,options:devices['iPhone SE'],theme:'light'},{name:'iphone-13',engine:webkit,options:devices['iPhone 13'],theme:'dark'},{name:'android',engine:chromium,options:devices['Pixel 7'],theme:'light'},{name:'desktop',engine:chromium,options:{viewport:{width:1440,height:900}},theme:'dark'}];
+          const report=[];
+          async function runProfile(profile){
+           const proxy=await makeProxy();let browser,ctx;
+           try{
+            browser=await profile.engine.launch({proxy:{server:proxy.url}});
+            ctx=await browser.newContext({...profile.options,colorScheme:profile.theme});
+            // No production user accounts or cloud sync requests; only public static assets.
+            await ctx.route(url=>url.origin!==new URL(base).origin,r=>r.abort());
+            let p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            const res=await p.goto(base+'?release='+release,{waitUntil:'domcontentloaded',timeout:60000});assert.ok(res?.ok());
+            await p.waitForFunction(()=>!!window.ACENativeApp);
+            await p.evaluate(t=>{store.theme=t;save();render()},profile.theme);
+            await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&ACENativeApp.status().includes('Ready for offline'),{},{timeout:60000});
+            const pwa=await p.evaluate(async()=>({
+             manifest:await(await fetch('manifest.webmanifest')).json(),
+             manifestURL:document.querySelector('link[rel=manifest]').href,
+             apple:document.querySelector('meta[name=apple-mobile-web-app-capable]').content,
+             viewport:document.querySelector('meta[name=viewport]').content,
+             scope:(await navigator.serviceWorker.getRegistration()).scope,
+             worker:navigator.serviceWorker.controller.scriptURL
+            }));
+            assert.equal(pwa.manifest.display,'standalone');assert.equal(pwa.manifest.start_url,'./');assert.equal(pwa.manifest.scope,'./');
+            assert.equal(pwa.scope,base);assert.equal(pwa.worker,base+'sw.js');assert.equal(pwa.apple,'yes');assert.match(pwa.viewport,/viewport-fit=cover/);
+            for(const [src,size] of [['apple-touch-icon.png',180],['app-icon-192.png',192],['app-icon-512.png',512]]){
+             const dim=await p.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();return [i.naturalWidth,i.naturalHeight];},src);assert.deepEqual(dim,[size,size]);
+            }
+            const keys=await p.evaluate(async()=>{const n=(await caches.keys()).find(x=>x.startsWith('csopesy-ace-shell-'));const c=await caches.open(n);return (await c.keys()).map(r=>r.url);});
+            for(const file of files)assert.ok(keys.includes(new URL(file,base).href),'missing cached '+file);
+            const mobile=profile.name!=='desktop';
+            const shot=async name=>{assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'overflow '+profile.name+' '+name);await p.screenshot({path:out+'/'+profile.name+'-'+name+'.png',animations:'disabled'});};
+            await shot('home');
+            if(mobile)await p.locator('#menu-toggle').tap();
+            await p.locator('.native-app-settings').click();await p.locator('#native-app-dialog').waitFor();
+            assert.match(await p.locator('#native-offline-status').innerText(),/Ready for offline/);await shot('settings');
+            await p.locator('[data-native-close]').click();
+            if(mobile&&await p.locator('body').evaluate(e=>e.classList.contains('menu-open')))await p.locator('#menu-toggle').tap();
+            const nav=async key=>{if(mobile)await p.locator('[data-touch-nav="'+key+'"]').tap();else if(key==='lessons')await p.evaluate(()=>go('lessons'));else await p.locator('#main-nav [data-nav="'+key+'"]').click();};
+            await nav('lessons');if(mobile)await p.locator('.reading-picker summary').tap();
+            await p.locator('#ln-module').selectOption('08');await p.locator('[data-notes=search]').click();await p.locator('#ln-query').fill('Banker');await p.locator('#ln-results').getByRole('button',{name:/Banker/}).click();assert.match(await p.locator('#ln-title').innerText(),/Banker/);await shot('notes');
+            // Verify new live sync UI, without sending email or authenticating.
+            if(mobile)await p.locator('#menu-toggle').tap();
+            const syncButton=p.locator('.rail-foot [data-cloud-sync]');await syncButton.click();
+            await p.locator('#cloud-dialog').waitFor();
+            // The external SDK is deliberately blocked; this is local backup availability, not live auth.
+            assert.ok(await p.getByRole('button',{name:'Export complete backup',exact:true}).isVisible());
+            await shot('progress-sync');await p.locator('#cloud-close').click();
+            if(mobile&&await p.locator('body').evaluate(e=>e.classList.contains('menu-open')))await p.locator('#menu-toggle').tap();
+            // Exercise the deployed icon-first guided flow in an independent fresh context later.
+            await nav('mocks');await p.locator('[data-focus=timed]').click();await p.waitForFunction(()=>view==='exam'&&store.active?.deadline);
+            const snap=()=>p.evaluate(()=>({id:store.active.id,index:store.active.index,deadline:store.active.deadline,started:store.active.started,answers:JSON.stringify(store.active.answers),flags:JSON.stringify(store.active.flags),feedback:store.active.feedbackTiming,points:store.active.ids.reduce((n,id)=>n+BY[id].points,0)}));
+            const initial=await snap();assert.equal(initial.deadline-initial.started,130*60000);assert.equal(initial.points,80);assert.equal(initial.feedback,'deferred');
+            if(mobile){await p.locator('[data-action=flag]').tap();await p.locator('[data-touch-map-trigger]').tap();await shot('map');await p.locator('#touch-question-map [data-touch-jump="2"]').tap();}
+            else{await p.locator('#question-title').focus();await p.keyboard.press('ArrowRight');}
+            // A live update check against the current deployed release must not change the exam.
+            const before=await snap();await p.evaluate(()=>ACENativeApp.checkForUpdate());assert.deepEqual(await snap(),before);assert.ok(await p.locator('#timer').isVisible());assert.equal(await p.locator('.cf-feedback').count(),0);await shot('exam');
+            // Test the actual deployed PWA offline, not a local clone. Disconnect the network tunnel,
+            // prove an uncached request fails, and reopen using a fresh navigation URL.
+            proxy.disconnect();
+            const probe=await p.evaluate(async()=>{try{const r=await fetch('sw.js?offline-probe='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});return {ok:r.ok,status:r.status};}catch(e){return {ok:false,error:e.name};}});console.log('OFFLINE_NETWORK_PROBE '+JSON.stringify({profile:profile.name,probe,proxyBlocked:proxy.blocked()}));assert.ok(proxy.blocked()>0,'proxy must record a rejected network attempt');
+            assert.equal(probe.ok,false,'uncached live network must fail');
+            const reopened=await ctx.newPage();reopened.on('pageerror',e=>errors.push(e.message));await reopened.goto(base+'?offline-reopen='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});await reopened.waitForFunction(()=>!!window.ACENativeApp&&!!navigator.serviceWorker.controller);await p.close();p=reopened;
+            if(await p.evaluate(()=>view)!=='exam'){const resume=p.locator('[data-action=resume]').first();assert.ok(await resume.isVisible());await resume.click();}
+            assert.deepEqual(await snap(),before);await shot('offline-exam');await p.locator('[data-action=next]').click();assert.equal((await snap()).index,before.index+1);
+            assert.deepEqual(errors,[]);report.push({profile:profile.name,status:'pass',cacheEntries:keys.length,offlineNetworkBlocked:true,updateCheck:'same deployed version, state unchanged',proxyBlocked:proxy.blocked()});console.log('LIVE_PWA_PASS '+profile.name);
+           }finally{if(ctx)await ctx.close();if(browser)await browser.close();await proxy.close();fs.writeFileSync(out+'/live-browser-report.json',JSON.stringify({release,report},null,2));}
+          }
+          async function guidedLive(){
+           for(const profile of profiles.filter(x=>x.name!=='desktop')){
+            const proxy=await makeProxy();let browser,ctx;
+            try{
+             browser=await profile.engine.launch({proxy:{server:proxy.url}});ctx=await browser.newContext({...profile.options,colorScheme:profile.theme});
+             await ctx.route(url=>url.origin!==new URL(base).origin,r=>r.abort());
+             const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+             await p.goto(base+'?guided='+release);await p.waitForFunction(()=>!!window.ACETouch);
+             await p.evaluate(t=>{store.theme=t;save();render()},profile.theme);
+             await p.locator('[data-focus=round]').first().click();await p.waitForFunction(()=>view==='exam'&&!!store.active);
+             const dock=p.locator('.question-panel .question-actions');
+             assert.ok(await dock.evaluate(e=>e.classList.contains('native-compact-dock')));
+             for(const sel of ['[data-action=prev]','[data-touch-map-trigger]','[data-action=next]','[data-action=check]']){
+              const b=dock.locator(sel),r=await b.boundingBox();assert.ok(r&&r.width>=44&&r.height>=44);assert.ok(await b.locator('svg').isVisible());
+             }
+             assert.ok(await dock.locator('[data-action=clear-answer]').isHidden());
+             const shot=async n=>{assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));await p.screenshot({path:out+'/guided-'+profile.name+'-'+n+'.png',animations:'disabled'});};
+             await shot('unanswered');
+             const wrongIndex=await p.evaluate(()=>{const q=BY[store.active.ids[store.active.index]];return q.options.findIndex(x=>x!==q.answer);});
+             await p.locator('.choice').nth(wrongIndex).tap();assert.ok(await dock.locator('[data-action=next]').isHidden());assert.ok(await dock.locator('[data-action=clear-answer]').isEnabled());await shot('selected');
+             await dock.locator('[data-action=clear-answer]').tap();assert.equal(await p.locator('.choice input:checked').count(),0);
+             await p.locator('.choice').nth(wrongIndex).tap();await dock.locator('[data-action=check]').tap();await p.locator('.cf-feedback').waitFor();assert.ok(await p.locator('.choice.wrong').isVisible());assert.ok(await p.locator('.choice.correct').isVisible());await shot('checked');
+             const index=await p.evaluate(()=>store.active.index);await dock.locator('[data-action=next]').tap();assert.equal(await p.evaluate(()=>store.active.index),index+1);assert.deepEqual(errors,[]);console.log('LIVE_GUIDED_PASS '+profile.name);
+            }finally{if(ctx)await ctx.close();if(browser)await browser.close();await proxy.close();}
+           }
+          }
+          (async()=>{await verifyAssets();for(const p of profiles)await runProfile(p);await guidedLive();})().catch(e=>{console.error(e);process.exitCode=1;});
+          
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v411-live-production-evidence
+          path: production-evidence/
+          if-no-files-found: ignore
+  update-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 37e63b527d8b1f5e1cb5948c86b4df9ea0ce3491
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Re-run changed-version lifecycle on exact merged code (isolated local origin)
+        run: |
+          node tests/native-app-browser.cjs
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ace-guided-server.log 2>&1 &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node tests/mobile-exam-interaction.cjs
+          node tests/cloud-sync-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v411-merged-regression-evidence
+          path: native-evidence/
+          if-no-files-found: ignore
