@@ -12,6 +12,16 @@ async function startMock(handler){
     const result=await handler(JSON.parse(raw));
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(result));return;
    }
+   // Keep the SDK mock on the same origin, including when the cached app reloads.
+   // Only the import specifier is substituted; the application auth/sync logic is unchanged.
+   if(pathname==='/__mock_sdk.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});res.end(moduleSource);return;}
+   if(pathname==='/progress.js'){
+    const original=fs.readFileSync('progress.js','utf8');
+    const sdk='https://esm.sh/@supabase/supabase-js@2.49.4';
+    assert.ok(original.includes(sdk),'expected SDK import');
+    res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
+    res.end(original.replace(sdk,'./__mock_sdk.js'));return;
+   }
    const file=path.resolve(process.cwd(),'.'+(pathname==='/'?'/index.html':pathname));
    if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
    res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);
@@ -22,11 +32,12 @@ async function startMock(handler){
 const moduleSource=`
 export function createClient(){
  let callback,session=localStorage.getItem('__test_session')?{user:{id:'isolated-test-user',email:'test@example.invalid'}}:null;
+ console.log('MOCK_SDK_INIT '+JSON.stringify({session:!!session,origin:location.origin}));
  async function call(body){const r=await fetch('/__mock_cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json();}
  return {auth:{
- onAuthStateChange(fn){callback=fn;setTimeout(()=>fn('INITIAL_SESSION',session),0);},
+ onAuthStateChange(fn){callback=fn;setTimeout(()=>{console.log('MOCK_AUTH_INITIAL '+!!session);fn('INITIAL_SESSION',session);},0);},
  async signInWithOtp(payload){return call({op:'send',payload});},
- async verifyOtp(payload){const result=await call({op:'verify',payload});if(!result.error){localStorage.setItem('__test_session','yes');session={user:{id:'isolated-test-user',email:'test@example.invalid'}};callback('SIGNED_IN',session);}return result;},
+ async verifyOtp(payload){const result=await call({op:'verify',payload});if(!result.error){localStorage.setItem('__test_session','yes');if(localStorage.getItem('__test_session')!=='yes')throw Error('Mock session write failed');console.log('MOCK_SESSION_STORED');session={user:{id:'isolated-test-user',email:'test@example.invalid'}};callback('SIGNED_IN',session);}return result;},
  async signOut(){localStorage.removeItem('__test_session');session=null;callback('SIGNED_OUT',null);}
  },from(){let op='get',values=null,filters={};const q={select(){return q;},eq(key,v){filters[key]=v;return q;},insert(v){op='insert';values=v;return q;},update(v){op='update';values=v;return q;},maybeSingle(){return call({op,values,filters});}};return q;}};
 }
@@ -49,11 +60,10 @@ export function createClient(){
    const ctx=await browser.newContext(profile.options);contexts.push(ctx);
    await ctx.route('**/*',r=>{
     const url=r.request().url();
-    if(url==='https://esm.sh/@supabase/supabase-js@2.49.4')return r.fulfill({contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:moduleSource});
     if(url.startsWith(base))return r.continue();
     return r.abort();
    });
-   const p=await ctx.newPage();await p.goto(base);await p.waitForFunction(()=>ACEProgress.statusText().includes('sign in to sync'));
+   const p=await ctx.newPage();p.on('console',m=>{if(/^MOCK_|^ACE sync:/.test(m.text()))console.log(profile.name+' '+m.text());});p.on('pageerror',e=>console.error('MOCK_PAGE_ERROR '+profile.name+' '+e.message));await p.goto(base);await p.waitForFunction(()=>ACEProgress.statusText().includes('sign in to sync'));
    return p;
   }
   const open=async p=>{if(profile.name==='webkit-mobile'&&!await p.locator('[data-cloud-sync]').isVisible())await p.locator('#menu-toggle').tap();await p.locator('[data-cloud-sync]').click();await p.locator('#cloud-dialog').waitFor();};
@@ -68,7 +78,7 @@ export function createClient(){
    }
    await p.getByText('Sign in with an email code',{exact:true}).click();await p.getByRole('textbox',{name:'One-time code'}).fill('123456');await p.locator('#cloud-verify').click();
    try{await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));}
-   catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),local:await p.evaluate(()=>ACEProgress.capture()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
+   catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),mockSession:await p.evaluate(()=>localStorage.getItem('__test_session')==='yes'),local:await p.evaluate(()=>ACEProgress.capture()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
    if(await p.locator('#cloud-dialog[open]').count())await p.locator('#cloud-close').click();
   }
   try{
@@ -85,7 +95,12 @@ export function createClient(){
    assert.equal(await b.evaluate(()=>ACEProgress.capture().data['csopesy-reading-v1'].density),'comfortable');
    assert.equal(await b.evaluate(()=>ACENotes.readCount()),1);
    assert.equal(await b.evaluate(()=>document.documentElement.dataset.reading),'comfortable');
-   assert.equal(verifies,2);console.log('MOCK_CLOUD_SYNC_PASS '+profile.name);
+   assert.equal(verifies,2);
+   // Verify the restored device stays signed in across an explicit additional reload.
+   await b.reload({waitUntil:'domcontentloaded'});await b.waitForFunction(()=>window.ACEProgress?.statusText().includes('Synced across devices'));
+   assert.equal(await b.evaluate(()=>localStorage.getItem('__test_session')),'yes');
+   assert.equal(await b.evaluate(()=>ACENotes.readCount()),1);
+   console.log('MOCK_CLOUD_SYNC_PASS '+profile.name);
   }finally{for(const c of contexts)await c.close();await browser.close();await new Promise((resolve,reject)=>{server.close(e=>e?reject(e):resolve());server.closeAllConnections();});}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
