@@ -2,12 +2,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium,webki
 const http=require('node:http'),path=require('node:path');
 const origin='http://127.0.0.1:8767',base=origin+'/';
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
-async function startServer(){
+async function startServer({nextRelease=false}={}){
  const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,base).pathname;
   const file=path.resolve(process.cwd(),'.'+(pathname==='/'?'/index.html':pathname));
   if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Cache-Control':'no-store'});res.end();return;}
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
+  if(nextRelease&&pathname==='/sw.js'){
+   const original=fs.readFileSync(file,'utf8');
+   const updated=original.replace(/const CACHE='([^']+)'/,(_,name)=>"const CACHE='"+name+"-update-test'");
+   assert.notEqual(updated,original);res.end(updated);return;
+  }
+  if(nextRelease&&(pathname==='/'||pathname==='/index.html')){
+   const original=fs.readFileSync(file,'utf8');res.end(original.replace('</head>','<meta name="ace-test-release" content="updated"></head>'));return;
+  }
   fs.createReadStream(file).pipe(res);
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(8767,'127.0.0.1',resolve);});
@@ -15,6 +23,11 @@ async function startServer(){
 }
 async function stopServer(server){await new Promise((resolve,reject)=>{server.close(e=>e?reject(e):resolve());server.closeAllConnections();});}
 const out='native-evidence';fs.mkdirSync(out,{recursive:true});
+const snapshot=p=>p.evaluate(()=>({id:store.active.id,index:store.active.index,deadline:store.active.deadline,answers:JSON.stringify(store.active.answers),flags:JSON.stringify(store.active.flags)}));
+async function resume(p){
+ await p.waitForFunction(()=>!!window.ACENativeApp&&!!navigator.serviceWorker.controller);
+ if(await p.evaluate(()=>view)!=='exam'){const b=p.locator('[data-action=resume]').first();assert.ok(await b.isVisible());await b.click();}
+}
 const profiles=[{name:'iphone-se',engine:webkit,options:devices['iPhone SE']},{name:'iphone-13',engine:webkit,options:devices['iPhone 13']},{name:'android',engine:chromium,options:devices['Pixel 7']},{name:'desktop',engine:chromium,options:{viewport:{width:1440,height:900}}}];
 (async()=>{
  const report=[];
@@ -72,7 +85,49 @@ const profiles=[{name:'iphone-se',engine:webkit,options:devices['iPhone SE']},{n
    assert.ok(await p.locator('#timer').isVisible());assert.equal(await p.locator('.cf-feedback').count(),0);
    await shot('offline-exam');
    await p.locator('[data-action=next]').click();assert.equal(await p.evaluate(()=>store.active.index),state.index+1);
-   assert.deepEqual(errors,[]);report.push({profile:profile.name,theme,status:'pass',offlineMethod:'origin server stopped, no-store, fresh navigation'});console.log('NATIVE_APP_PASS '+profile.name+' '+theme);
+   let updateLifecycle='not in this profile';
+   if(theme==='light'&&['iphone-13','desktop'].includes(profile.name)){
+    const previousState=await snapshot(p);
+    const previousCache=await p.evaluate(async()=> (await caches.keys()).find(x=>x.startsWith('csopesy-ace-shell-')));
+    server=await startServer({nextRelease:true});
+    // Simulate a real new deployment using the exact service-worker implementation with a new cache ID.
+    // Do not use skipWaiting, force reload, or synthetic activation.
+    await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
+    await p.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r?.waiting;},{},{timeout:60000});
+    assert.deepEqual(await snapshot(p),previousState);
+    assert.equal(await p.locator('meta[name=ace-test-release]').count(),0);
+    assert.match(await p.evaluate(()=>ACENativeApp.status()),/Update downloaded/);
+    const cachesWhileWaiting=await p.evaluate(()=>caches.keys());
+    assert.ok(cachesWhileWaiting.includes(previousCache));assert.ok(cachesWhileWaiting.includes(previousCache+'-update-test'));
+    // The waiting worker must not interrupt the user or replace the active cache.
+    await p.locator('[data-action=next]').click();
+    const afterNext=await snapshot(p);assert.equal(afterNext.index,previousState.index+1);
+    assert.equal(afterNext.id,previousState.id);assert.equal(afterNext.deadline,previousState.deadline);
+    await p.close();
+    // All controlled windows are closed. Allow the worker to activate naturally.
+    // Reclose if navigation races activation; no page is kept open on the old worker.
+    let updated=false;
+    for(let i=0;i<10;i++){
+      await new Promise(r=>setTimeout(r,1000));
+      p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+      await p.goto(base+'?post-update='+i,{waitUntil:'domcontentloaded'});
+      if(await p.locator('meta[name=ace-test-release]').count()){updated=true;break;}
+      await p.close();
+    }
+    assert.ok(updated,'new release must become active after clients close');
+    await resume(p);
+    assert.deepEqual(await snapshot(p),afterNext);
+    await p.waitForFunction(async old=>{const names=await caches.keys();return !names.includes(old)&&names.includes(old+'-update-test');},previousCache);
+    await stopServer(server);server=null;
+    await assert.rejects(fetch(base+'index.html?unreachable=after-update',{signal:AbortSignal.timeout(3000)}));
+    const updatedOffline=await ctx.newPage();updatedOffline.on('pageerror',e=>errors.push(e.message));
+    await updatedOffline.goto(base+'?updated-offline=1',{waitUntil:'domcontentloaded'});await p.close();p=updatedOffline;
+    assert.equal(await p.locator('meta[name=ace-test-release]').count(),1);
+    await resume(p);assert.deepEqual(await snapshot(p),afterNext);
+    await shot('updated-offline-exam');updateLifecycle='pass';
+    console.log('NATIVE_UPDATE_PASS '+profile.name);
+   }
+   assert.deepEqual(errors,[]);report.push({profile:profile.name,theme,status:'pass',offlineMethod:'origin server stopped, no-store, fresh navigation',updateLifecycle});console.log('NATIVE_APP_PASS '+profile.name+' '+theme);
   }finally{fs.writeFileSync(out+'/report.json',JSON.stringify({report},null,2));await ctx.close();await browser.close();if(server)await stopServer(server);}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
