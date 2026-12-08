@@ -27,7 +27,7 @@ function build(key,seed,env){
   const offset=rand(0,4),refs=(key==="belady"?[1,2,3,4,1,2,5,1,2,3,4,5]:[7,0,1,2,0,3,0,4,2,3,0,rand(1,4),rand(0,5)]).map(v=>v+offset);
   const algs=key==="clock"?["clock"]:["fifo","lru","opt"];
   const ctx="Reference string ("+refs.length+" references): "+refs.join(", ")+". All frames initially empty. Fill the lowest-index free frame. OPT ties: lowest frame index. F = fault, H = hit, Free = empty. Round ratios to two decimal places."+(key==="clock"?" Clock hand starts at frame 0, bits start at 0; a load or hit sets bit 1; on fault clear 1s while advancing; replace first 0, then advance.":"");
-  for(const alg of algs){const run=A.replacement(refs,3,alg),head=seq(3).map(i=>"Frame "+i).concat(["Fault/Hit"]);grid(ctx,alg.toUpperCase()+": complete the frame contents after every reference.",head,refs.map((v,i)=>(i+1)+": "+v),seq(3).flatMap(i=>run.trace.map(z=>z.slots[i]===null?"Free":z.slots[i])).concat(run.trace.map(z=>z.hit?"H":"F")),"Faults: "+run.faults+". "+run.trace.map(z=>z.why).join(" "));const rows=["Total page faults","Hit ratio (%)"],values=[run.faults,round(100*(refs.length-run.faults)/refs.length)];if(key==="clock"){rows.push("Victims in reference order (comma-separated, excluding initial loads)");values.push(qstr(run.trace.filter(z=>z.victim!==null).map(z=>z.victim)));}fields(ctx,rows,values,"Count faults and hits from the completed trace.",key==="clock"?["integer","number","sequence"]:undefined);}
+  for(const alg of algs){const run=A.replacement(refs,3,alg),head=seq(3).map(i=>"Frame "+i).concat(["Fault/Hit"]);grid(ctx,alg.toUpperCase()+": complete the frame contents after every reference.",head,refs.map((v,i)=>(i+1)+": "+v),seq(3).flatMap(i=>run.trace.map(z=>z.slots[i]===null?"Free":z.slots[i])).concat(run.trace.map(z=>z.hit?"H":"F")),"Faults: "+run.faults+". "+run.trace.map(z=>z.why).join(" "));const rows=["Total page faults","Hit ratio (%)"],values=[run.faults,round(100*(refs.length-run.faults)/refs.length)];if(key==="clock"){rows.push("Victims in reference order (comma-separated, excluding initial loads)");values.push(qstr(run.trace.filter(z=>z.victim!==null).map(z=>z.victim)));}fields(ctx+" Algorithm: "+alg.toUpperCase()+"; 3 physical frames.",rows,values,"Count faults and hits from the completed trace.",key==="clock"?["integer","number","sequence"]:undefined);}
   if(key==="belady"){const f3=A.replacement(refs,3,"fifo").faults,f4=A.replacement(refs,4,"fifo").faults;fields(ctx,["FIFO faults, 3 frames","FIFO faults, 4 frames","LRU faults, 3 frames","LRU faults, 4 frames","Does FIFO show Belady's anomaly? (Yes/No)"],[f3,f4,A.replacement(refs,3,"lru").faults,A.replacement(refs,4,"lru").faults,f4>f3?"Yes":"No"],"Compare independent simulations of each frame count.");}
  }
  function paging(alg,swap,variant){
@@ -49,7 +49,36 @@ function build(key,seed,env){
  else P.build(key,seed,env).forEach(add);
  if(!out.length)throw Error("Empty Canvas assessment bundle");return out;
 }
-function resolve(id,env){const m=/^C48:([a-z0-9]+):(\d{1,10}):(\d{1,3})$/.exec(id);if(!m)return null;try{const q=build(m[1],Number(m[2]),env)[Number(m[3])];return q?.id===id?q:null;}catch{return null;}}
-function make(scope,seed,env,now=Date.now()){if(!env.generator.validSeed(seed))throw Error("Invalid seed");const items=env.essential.catalog.filter(s=>s.module===scope||s.key===scope);if(!items.length)throw Error("Select a module or skill");const records=[],sections=[];for(const spec of items){let start=records.length;records.push(...build(spec.key,seed,env));sections.push({name:spec.title,start,end:records.length});}const points=records.reduce((s,q)=>s+q.points,0),minutes=Math.ceil(points*130/80);return {records,run:{id:seed+"-canvas-"+scope+"-"+now,mode:"custom",label:"Canvas-style problem exam · "+scope,ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+minutes*60000,feedbackTiming:"deferred",generated:true,canvasScope:scope},points,minutes};}
+
+function mixed(seed,env,now=Date.now()){
+ if(!env.generator.validSeed(seed))throw Error("Invalid seed");
+ const {generator:G,bank}=env,records=[],sections=[],derived=[];
+ const add=(name,qs)=>{const start=records.length;records.push(...qs);sections.push({name,start,end:records.length});};
+ const select=(module,count,seedOffset)=>{const pool=bank.filter(q=>q.module===module&&q.id.startsWith("T")&&q.type==="mc"&&!q.examOnly&&!q.heldout);if(pool.length<count)throw Error("Missing theory pool");const start=G.seedMix(seed,seedOffset)%pool.length;return seq(count).map(i=>pool[(start+i)%pool.length]);};
+ const counts=[1,1,1,1,1,1,3,4,4];add("I · Cumulative theory",counts.flatMap((n,i)=>select("0"+(i+1),n,i+101)));
+ add("II · Round Robin shared scenario",G.generate("rr",G.seedMix(seed,201)).records.slice(2,12));
+ function field(q,i,prompt,context=q.context){
+  const v=q.answer[i],fmt=q.cellFormats?.[i],isNum=fmt==="integer"||fmt==="number"||(!fmt&&/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(v)));
+  const name=prompt||q.rows[Math.floor(i/q.columns.length)]+(q.columns.length>1?" — "+q.columns[i%q.columns.length]:"");
+  const rec={id:"C48:final:"+seed+":"+derived.length,module:q.module,anchor:q.anchor,concept:q.concept,type:isNum?"number":"text",prompt:name,context,answer:String(v),points:1,explanation:q.explanation,provenance:q.provenance,validationStatus:"canvas-final-v1",...(isNum?{tolerance:fmt==="number"?q.tolerance??.005:0}:fmt==="sequence"||fmt==="set"?{answerMode:fmt}:{})};derived.push(rec);return rec;
+ }
+ const paging=build(seed%2?"dispatchswap":"dispatch",G.seedMix(seed,202),env)[1];
+ add("III · Integrated paging and CPU scheduling",[0,1,2,3,4,5,6,7,10,11].map(i=>field(paging,i)));
+ const replacement=build("replacement",G.seedMix(seed,203),env),rqs=[];
+ for(let i=0;i<3;i++){const grid=replacement[i*2],summary=replacement[i*2+1],alg=["FIFO","LRU","OPT"][i];rqs.push(field(summary,0,alg+": total page faults"),field(summary,1,alg+": hit ratio (%)"));const col=grid.columns.length-2,row=i%3;rqs.push(field(grid,row*grid.columns.length+col,alg+": "+grid.rows[row]+" after reference "+grid.columns[col]));}
+ const g=replacement[0],j=g.columns.length-1;rqs.push(field(g,3*g.columns.length+j,"FIFO: fault or hit at reference "+g.columns[j]+" (F/H)"));
+ add("IV · Page replacement",rqs);
+ const a=build("address",G.seedMix(seed,204),env)[0],t=build("tlb",G.seedMix(seed,205),env)[0],d=build("demand",G.seedMix(seed,206),env)[1],bits=build("bits",G.seedMix(seed,207),env)[0];
+ add("V · Memory and effective access time",[field(a,0),field(a,1),field(a,2),field(bits,0),field(bits,3),field(t,2),field(t,3),field(d,1)]);
+ const sync=build(seed%2?"buffer":"sem",G.seedMix(seed,208),env)[0];
+ const six=seed%2?[2,3,4,5,8]:[0,2,4,7,13];add("VI · Synchronization",six.map(i=>field(sync,i)));
+ const cpp=build("cpp"+(3+seed%4),G.seedMix(seed,209),env)[0];add("VII · C++ program analysis",seq(10).map(i=>field(cpp,i)));
+ if(seed%2===0){add("VIII · Process control block",build("pcb64",G.seedMix(seed,210),env));}
+ else{const q=build("multi",G.seedMix(seed,210),env)[4];add("VIII · Multicore preemptive priority metrics",seq(5).flatMap(i=>[field(q,i*3+1),field(q,i*3+2)]));}
+ const points=records.reduce((s,q)=>s+q.points,0);if(points!==80||new Set(records.map(q=>q.id)).size!==records.length)throw Error("Mixed mock composition mismatch");
+ return {records,derived,points,minutes:130,run:{id:seed+"-canvas-final-"+now,mode:"custom",label:"Final-focused Canvas-style mixed mock · 80 points",ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+130*60000,feedbackTiming:"deferred",generated:true,canvasScope:"final"}};
+}
+function resolve(id,env){const m=/^C48:([a-z0-9]+):(\d{1,10}):(\d{1,3})$/.exec(id);if(!m)return null;try{const q=m[1]==="final"?mixed(Number(m[2]),env,0).derived[Number(m[3])]:build(m[1],Number(m[2]),env)[Number(m[3])];return q?.id===id?q:null;}catch{return null;}}
+function make(scope,seed,env,now=Date.now()){if(scope==="final")return mixed(seed,env,now);if(!env.generator.validSeed(seed))throw Error("Invalid seed");const items=env.essential.catalog.filter(s=>s.module===scope||s.key===scope);if(!items.length)throw Error("Select a module or skill");const records=[],sections=[];for(const spec of items){let start=records.length;records.push(...build(spec.key,seed,env));sections.push({name:spec.title,start,end:records.length});}const points=records.reduce((s,q)=>s+q.points,0),minutes=Math.ceil(points*130/80);return {records,run:{id:seed+"-canvas-"+scope+"-"+now,mode:"custom",label:"Canvas-style problem exam · "+scope,ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+minutes*60000,feedbackTiming:"deferred",generated:true,canvasScope:scope},points,minutes};}
 const api={build,resolve,make};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.ACECanvas=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
