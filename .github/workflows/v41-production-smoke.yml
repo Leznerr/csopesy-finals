@@ -108,8 +108,8 @@ jobs:
             // Test the actual deployed PWA offline, not a local clone. Disconnect the network tunnel,
             // prove an uncached request fails, and reopen using a fresh navigation URL.
             proxy.disconnect();
-            const networkAvailable=await p.evaluate(async()=>{try{await fetch('sw.js?offline-probe='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});return true;}catch{return false;}});
-            assert.equal(networkAvailable,false,'uncached live network must fail');
+            const probe=await p.evaluate(async()=>{try{const r=await fetch('sw.js?offline-probe='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});return {ok:r.ok,status:r.status};}catch(e){return {ok:false,error:e.name};}});console.log('OFFLINE_NETWORK_PROBE '+JSON.stringify({profile:profile.name,probe,proxyBlocked:proxy.blocked()}));assert.ok(proxy.blocked()>0,'proxy must record a rejected network attempt');
+            assert.equal(probe.ok,false,'uncached live network must fail');
             const reopened=await ctx.newPage();reopened.on('pageerror',e=>errors.push(e.message));await reopened.goto(base+'?offline-reopen='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});await reopened.waitForFunction(()=>!!window.ACENativeApp&&!!navigator.serviceWorker.controller);await p.close();p=reopened;
             if(await p.evaluate(()=>view)!=='exam'){const resume=p.locator('[data-action=resume]').first();assert.ok(await resume.isVisible());await resume.click();}
             assert.deepEqual(await snap(),before);await shot('offline-exam');await p.locator('[data-action=next]').click();assert.equal((await snap()).index,before.index+1);
