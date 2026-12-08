@@ -37,7 +37,8 @@ function authFailure(e){
  if(code==="invalid_credentials"||code==="validation_failed")return "Check your email and sign-in code.";
  return "Unable to complete sign-in. Check your connection and try again later. Local progress is kept.";
 }
-const pure={decide,normalize,canonical,meaningful,authFailure,KEYS};
+const validAuthCode=value=>/^[0-9]{6,10}$/.test(String(value).trim());
+const pure={decide,normalize,canonical,meaningful,authFailure,validAuthCode,KEYS};
 if(typeof module!=="undefined"&&module.exports){module.exports=pure;return;}
 let ls;try{ls=root.localStorage;}catch{}const observed={},volatile={};let authBusy=false,verifyBusy=false,authEmail="",authCode="",sendUntil=0,cooldownTimer=null;try{sendUntil=Number(root.sessionStorage.getItem("ace-auth-send-until"))||0;}catch{}let hooks=null,failed=false,stale=false,mirrorFailed=false,client=null,user=null,busy=false,queued=false,timer=null,conflict=null,message="Saved on this device",connected=false,meta=null;
 function read(k){try{return ls.getItem(k);}catch{return null;}}
@@ -157,7 +158,7 @@ function renderDialog(){
   const code=document.createElement("input");code.type="text";code.inputMode="numeric";code.autocomplete="one-time-code";code.maxLength=10;code.placeholder="One-time code";code.setAttribute("aria-label","One-time code");code.value=authCode;code.addEventListener("input",()=>{authCode=code.value;});details.append(code);
   const verify=document.createElement("button");verify.type="button";verify.id="cloud-verify";verify.textContent="Verify sign-in code";details.append(verify);
   verify.addEventListener("click",async()=>{
-   if(verifyBusy||!navigator.onLine||!input.reportValidity()||!/^\\d{6,10}$/.test(code.value.trim())){if(!verifyBusy)status("Enter your email and the numeric code from your latest email.");return;}
+   if(verifyBusy||!navigator.onLine||!input.reportValidity()||!validAuthCode(code.value)){if(!verifyBusy)status("Enter your email and the numeric code from your latest email.");return;}
    verifyBusy=true;paintAuth();
    try{const {error}=await client.auth.verifyOtp({email:input.value.trim(),token:code.value.trim(),type:"email"});if(error)throw error;authCode="";}
    catch(error){status(authFailure(error));}finally{verifyBusy=false;paintAuth();}

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {decide,normalize,canonical,meaningful,authFailure,KEYS}=require('../progress.js');
+const {decide,normalize,canonical,meaningful,authFailure,validAuthCode,KEYS}=require('../progress.js');
 const [main,marks,drafts,prefs]=KEYS;
 const state=(history=[],other={})=>({format:1,data:{[main]:{version:1,active:null,drafts:[],history,theme:'light'},...other}});
 const blank=state(),one=state([{id:'one'}]),two=state([{id:'one'},{id:'two'}]),base={uid:'u1',revision:4,hash:'one'};
@@ -36,3 +36,7 @@ assert.match(authFailure({status:429,code:'over_email_send_rate_limit'}),/Email 
 assert.match(authFailure({code:'otp_expired'}),/expired/);
 assert.match(authFailure({code:'email_address_not_authorized'}),/not authorized/);
 console.log('Extended reading progress backup and authentication error checks passed');
+
+for(const code of ['123456','000000',' 123456 ','1234567890'])assert.equal(validAuthCode(code),true);
+for(const code of ['12345','12345678901','abc123','123 456','',String.fromCharCode(92)+'dddddd'])assert.equal(validAuthCode(code),false);
+console.log('Numeric email code validation checks passed');

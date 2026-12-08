@@ -38,7 +38,8 @@ export function createClient(){
    await open(p);await p.getByRole('textbox',{name:'Email address'}).fill('test@example.invalid');
    if(rate){await p.locator('#cloud-send').evaluate(b=>{b.click();b.click();b.click();});await p.waitForFunction(()=>ACEProgress.statusText().includes('Email limit reached'));assert.equal(sends,1);assert.ok(await p.locator('#cloud-send').isDisabled());}
    await p.getByText('Sign in with an email code',{exact:true}).click();await p.getByRole('textbox',{name:'One-time code'}).fill('123456');await p.locator('#cloud-verify').click();
-   await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));
+   try{await p.waitForFunction(()=>ACEProgress.statusText().includes('Synced across devices'));}
+   catch(error){console.error('CLOUD_SIGN_IN_DIAGNOSTIC '+JSON.stringify({profile:profile.name,sends,verifies,revision:row?.revision??null,status:await p.evaluate(()=>ACEProgress.statusText()),dialog:await p.locator('#cloud-dialog-status').textContent().catch(()=>null)}));throw error;}
    if(await p.locator('#cloud-dialog[open]').count())await p.locator('#cloud-close').click();
   }
   try{
