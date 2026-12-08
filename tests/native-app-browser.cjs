@@ -92,10 +92,11 @@ const profiles=[{name:'iphone-se',engine:webkit,options:devices['iPhone SE']},{n
     server=await startServer({nextRelease:true});
     // Simulate a real new deployment using the exact service-worker implementation with a new cache ID.
     // Do not use skipWaiting, force reload, or synthetic activation.
-    await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
+    await p.evaluate(()=>ACENativeApp.checkForUpdate());
     await p.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r?.waiting;},{},{timeout:60000});
     assert.deepEqual(await snapshot(p),previousState);
     assert.equal(await p.locator('meta[name=ace-test-release]').count(),0);
+    await p.waitForFunction(()=>ACENativeApp.status().includes('Update downloaded'),{},{timeout:15000});
     assert.match(await p.evaluate(()=>ACENativeApp.status()),/Update downloaded/);
     const cachesWhileWaiting=await p.evaluate(()=>caches.keys());
     assert.ok(cachesWhileWaiting.includes(previousCache));assert.ok(cachesWhileWaiting.includes(previousCache+'-update-test'));
