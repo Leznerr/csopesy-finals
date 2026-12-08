@@ -163,3 +163,24 @@
  html body.touch-first .question-panel .choice.correct .choice-letter{background:var(--panel);color:var(--ok);border-color:var(--ok)}
  html body.touch-first .question-panel .choice.wrong .choice-letter{background:var(--panel);color:var(--err);border-color:var(--err)}
 }
+
+/* One-tap correction loop. */
+.correction-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px;margin:0 0 18px}
+.correction-heading{display:flex;gap:12px;align-items:center}
+.correction-heading>div{flex:1;min-width:0}
+.correction-heading h2{margin:0 0 3px;font-size:1.18rem;letter-spacing:-.025em}
+.correction-heading p{margin:0;color:var(--muted);font-size:.88rem}
+.correction-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--soft);color:var(--accent);flex:none}
+.correction-icon svg,.correction-action svg,.correction-shortcut svg{width:22px;height:22px;flex:none}
+.correction-count{font-variant-numeric:tabular-nums;color:var(--accent)}
+.correction-card progress{width:100%;height:7px;accent-color:var(--accent)}
+.correction-action{display:flex;align-items:center;gap:10px;justify-content:center;min-height:50px;border-radius:12px;width:100%}
+.correction-action span{flex:1;text-align:left}
+.correction-card small{color:var(--muted);font-size:.78rem}
+.correction-done{border-color:var(--accent)}
+.correction-shortcut{margin-block:12px}
+.correction-shortcut button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;min-height:64px;border-radius:14px;padding:12px 15px;background:var(--panel)}
+.correction-shortcut button>svg:first-child{color:var(--accent)}
+.correction-shortcut button span{flex:1;min-width:0}
+.correction-shortcut button small{display:block;color:var(--muted)}
+@media(max-width:780px){.correction-card{padding:16px;margin-bottom:14px}.correction-action{min-height:52px}.correction-heading h2{font-size:1.12rem}.correction-heading p{font-size:.84rem}}
