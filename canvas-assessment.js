@@ -97,7 +97,24 @@ function mixed(seed,env,now=Date.now()){
  const points=records.reduce((s,q)=>s+q.points,0);if(points!==80||new Set(records.map(q=>q.id)).size!==records.length)throw Error("Mixed mock composition mismatch");
  return {records,derived,points,minutes:130,run:{id:seed+"-canvas-final-"+now,mode:"custom",label:"Final-focused Canvas-style mixed mock · 80 points",ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+130*60000,feedbackTiming:"deferred",generated:true,canvasScope:"final"}};
 }
+// Full-grid simulation is intentionally separate from the original 80-point mock.
+// Reuse immutable C48 skill IDs so saved mixed and skill attempts still resolve.
+function fullGrid(seed,env,now=Date.now()){
+ if(!env.generator.validSeed(seed))throw Error("Invalid seed");
+ const G=env.generator,records=[],sections=[];
+ const add=(name,qs)=>{const start=records.length;records.push(...qs);sections.push({name,start,end:records.length});};
+ const multicore=build("multi",G.seedMix(seed,301),env);
+ add("I · Two-CPU preemptive priority timeline and metrics",multicore.slice(3,5));
+ const paging=build(seed%2?"dispatchswap":"dispatch",G.seedMix(seed,302),env);
+ add("II · Integrated paging: complete memory maps and calculations",paging);
+ const replacement=build("replacement",G.seedMix(seed,303),env),offset=2*(seed%3);
+ add("III · "+["FIFO","LRU","OPT"][seed%3]+" complete frame trace and ratios",replacement.slice(offset,offset+2));
+ add("IV · PCB raw memory analysis",build("pcb64",G.seedMix(seed,304),env));
+ const points=records.reduce((n,q)=>n+q.points,0),minutes=Math.ceil(points*130/80);
+ if(new Set(records.map(q=>q.id)).size!==records.length)throw Error("Duplicate grid assessment IDs");
+ return {records,points,minutes,run:{id:seed+"-canvas-gridfinal-"+now,mode:"custom",label:"Full-grid computational mock · "+points+" points",ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+minutes*60000,feedbackTiming:"deferred",generated:true,canvasScope:"gridfinal"}};
+}
 function resolve(id,env){const m=/^C48:([a-z0-9]+):(\d{1,10}):(\d{1,3})$/.exec(id);if(!m)return null;try{const q=m[1]==="final"?mixed(Number(m[2]),env,0).derived[Number(m[3])]:build(m[1],Number(m[2]),env)[Number(m[3])];return q?.id===id?q:null;}catch{return null;}}
-function make(scope,seed,env,now=Date.now()){if(scope==="final")return mixed(seed,env,now);if(!env.generator.validSeed(seed))throw Error("Invalid seed");const items=env.essential.catalog.filter(s=>s.module===scope||s.key===scope);if(!items.length)throw Error("Select a module or skill");const records=[],sections=[];for(const spec of items){let start=records.length;records.push(...build(spec.key,seed,env));sections.push({name:spec.title,start,end:records.length});}const points=records.reduce((s,q)=>s+q.points,0),minutes=Math.ceil(points*130/80);return {records,run:{id:seed+"-canvas-"+scope+"-"+now,mode:"custom",label:"Canvas-style problem exam · "+scope,ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+minutes*60000,feedbackTiming:"deferred",generated:true,canvasScope:scope},points,minutes};}
+function make(scope,seed,env,now=Date.now()){if(scope==="final")return mixed(seed,env,now);if(scope==="gridfinal")return fullGrid(seed,env,now);if(!env.generator.validSeed(seed))throw Error("Invalid seed");const items=env.essential.catalog.filter(s=>s.module===scope||s.key===scope);if(!items.length)throw Error("Select a module or skill");const records=[],sections=[];for(const spec of items){let start=records.length;records.push(...build(spec.key,seed,env));sections.push({name:spec.title,start,end:records.length});}const points=records.reduce((s,q)=>s+q.points,0),minutes=Math.ceil(points*130/80);return {records,run:{id:seed+"-canvas-"+scope+"-"+now,mode:"custom",label:"Canvas-style problem exam · "+scope,ids:records.map(q=>q.id),sections,answers:{},checked:{},flags:{},index:0,seed,started:now,deadline:now+minutes*60000,feedbackTiming:"deferred",generated:true,canvasScope:scope},points,minutes};}
 const api={build,resolve,make};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.ACECanvas=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
