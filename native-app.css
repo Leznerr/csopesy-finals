@@ -184,3 +184,18 @@
 .correction-shortcut button span{flex:1;min-width:0}
 .correction-shortcut button small{display:block;color:var(--muted)}
 @media(max-width:780px){.correction-card{padding:16px;margin-bottom:14px}.correction-action{min-height:52px}.correction-heading h2{font-size:1.12rem}.correction-heading p{font-size:.84rem}}
+
+/* Keep Academy retry workspaces within narrow viewports; tables scroll locally. */
+@media(max-width:780px){
+ html body.touch-first[data-view=academy] .focus-page,
+ html body.touch-first[data-view=academy] .focus-academy,
+ html body.touch-first[data-view=academy] .ac-content,
+ html body.touch-first[data-view=academy] .ac-content .panel{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ html body.touch-first[data-view=academy] .ac-scroll,
+ html body.touch-first[data-view=academy] .ac-context{min-width:0;max-width:100%;overflow-x:auto}
+ html body.touch-first[data-view=academy] .ac-answers{grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));min-width:0;max-width:100%}
+ html body.touch-first[data-view=academy] .ac-answers label,
+ html body.touch-first[data-view=academy] .ac-answers input{min-width:0;max-width:100%}
+ html body.touch-first[data-view=academy] :is(.ac-content,.cm-topic-intro) :is(.actions,.ac-mode-actions){min-width:0;max-width:100%;flex-wrap:wrap}
+ html body.touch-first[data-view=academy] :is(.ac-content,.cm-topic-intro) :is(button,summary){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
