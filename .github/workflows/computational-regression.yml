@@ -1,7 +1,7 @@
 name: Computational workspace regression
 on:
   push:
-    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40]
+    branches: [feat/visual-computational-v34, feat/focused-study-v35, fix/academic-mastery-v36, feat/responsive-study-polish-v37, feat/lecture-notes-v38, feat/touch-first-v39, feat/mobile-composition-v40, feat/native-app-v41]
   workflow_dispatch:
 permissions:
   contents: read
@@ -184,3 +184,40 @@ jobs:
           name: isolated-v40-preview
           path: candidate-preview/
           if-no-files-found: error
+
+  native-app:
+    if: github.ref_name == 'feat/native-app-v41'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify offline shell asset coverage and academic payload identity
+        run: |
+          git fetch --depth=1 origin 28c39b44dfb567dccbe4e50145edff7e3b0af066
+          git show 28c39b44dfb567dccbe4e50145edff7e3b0af066:index.html > /tmp/ace-baseline.html
+          node <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const html=fs.readFileSync('index.html','utf8'),old=fs.readFileSync('/tmp/ace-baseline.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
+          const payload=s=>s.match(/<script id="ace-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
+          assert.equal(payload(html),payload(old));
+          const urls=[...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)].map(m=>m[1]);
+          for(const url of urls){assert.ok(fs.existsSync(url.split('?')[0]),url);assert.ok(sw.includes("'"+url+"'"),'missing precache '+url);}
+          for(const file of ['fonts/atkinson.woff2','fonts/inter.woff2','fonts/plex.woff2','app-icon-192.png','app-icon-512.png','apple-touch-icon.png'])assert.ok(fs.existsSync(file),file);
+          console.log('ACADEMIC_PAYLOAD_IDENTICAL '+payload(html).length+' chars; '+urls.length+' linked assets included');
+          NODE
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Validate offline mobile and desktop study flows
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ace-native-server.log 2>&1 &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node tests/native-app-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-app-v41-evidence
+          path: native-evidence/
+          if-no-files-found: ignore
