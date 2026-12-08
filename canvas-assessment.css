@@ -1,0 +1,17 @@
+/* Independent assessment: restrained Canvas-like question and navigation surfaces. */
+body[data-view="exam"][data-assessment="canvas"] .question-panel,body[data-view="exam"][data-assessment="canvas"] .sidebar{border-radius:2px;box-shadow:none}
+body[data-view="exam"][data-assessment="canvas"] .question-meta{background:var(--panel2);border-radius:0;font-size:14px;letter-spacing:0}
+body[data-view="exam"][data-assessment="canvas"] .question-body h3{font-size:17px;font-weight:500;line-height:1.6;max-width:none}
+body[data-view="exam"][data-assessment="canvas"] .question-body .choice{border-radius:2px;box-shadow:none;transform:none;min-height:44px;background:var(--panel);border-color:var(--line)}
+body[data-view="exam"][data-assessment="canvas"] .question-body .choice-letter,body[data-view="exam"][data-assessment="canvas"] .ace-option-key{display:none}
+body[data-view="exam"][data-assessment="canvas"] .question-body .choice:has(input:checked){border-color:var(--accent)}
+body[data-view="exam"][data-assessment="canvas"] .cm-exam-progress,body[data-view="exam"][data-assessment="canvas"] .ace-key-hint,body[data-view="exam"][data-assessment="canvas"] .ace-key-exam-help{display:none}
+body[data-view="exam"][data-assessment="canvas"] .scenario-rules{background:none;border:0;padding:12px 0}
+body[data-view="exam"][data-assessment="canvas"] :is(.worksheet,.scenario-table,.vc-table){border-collapse:collapse}
+body[data-view="exam"][data-assessment="canvas"] :is(.worksheet,.scenario-table,.vc-table) :is(td,th){border:1px solid var(--line)}
+body[data-view="exam"][data-assessment="canvas"] .worksheet :is(input,select){border-radius:2px;min-height:36px}
+body[data-view="exam"][data-assessment="canvas"] .exam-top .timer{border:0;background:none}
+body[data-view="exam"][data-assessment="canvas"] .exam-top .timer:before{content:"Time Remaining";display:block;font-size:11px;letter-spacing:0}
+body[data-view="exam"][data-assessment="canvas"] .navigator button{border-radius:2px}
+body[data-view="exam"][data-assessment="canvas"] .question-actions button{border-radius:2px}
+@media(min-width:901px){body[data-view="exam"][data-assessment="canvas"] .exam{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start}body[data-view="exam"][data-assessment="canvas"] .sidebar{grid-column:1;grid-row:1;min-width:0}body[data-view="exam"][data-assessment="canvas"] .question-panel{grid-column:2;grid-row:1;min-width:0}}

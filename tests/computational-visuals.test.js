@@ -37,5 +37,11 @@ test("actual bank and seeded generated records retain full computational renderi
   assert.ok(feedback.indexOf("Step-by-step solution")<feedback.indexOf("Original explanation"),q.id);
   generated++;
  }
- assert.equal(generated,2080);
+ assert.equal(generated,2280);
 });
+
+test("PCB exam source-style dump and independent byte decoding",()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),html=fs.readFileSync(require.resolve("../index.html"),"utf8");const root=vm.createContext({});for(const [,attrs,code] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g))if(!attrs&&(code.startsWith("/* Original ACE")||code.startsWith("/* ACE v0.3.")))vm.runInContext(code,root);
+ const G=root.ACEGen,E=root.ACE;for(let seed=0;seed<100;seed++){const b=G.generate("pcbexam",seed);assert.equal(b.spec.bytes.length,64);assert.equal(b.records.length,10);for(let i=0;i<10;i++){const q=b.records[i],field=i%5,off=[0,4,8,20,24][field]+32*Math.floor(i/5),w=[4,4,8,4,8][field],bytes=Buffer.from(b.spec.bytes);const n=w===8?bytes.readBigUInt64LE(off):BigInt(bytes.readUInt32LE(off));const expected=field===1?["New","Ready","Running","Waiting","Terminated"][Number(n)]:w===8?"0x"+n.toString(16).toUpperCase().padStart(16,"0"):Number(n);assert.equal(q.answer,expected);assert.equal(E.grade(q,expected).earned,1);assert.equal(G.resolve(q.id).answer,expected);assert.match(v.given(q,{strict:true}),/Raw memory dump/);assert.doesNotMatch(v.given(q,{strict:true}),/vc-field|Step-by-step solution/);assert.match(q.context,/uint64_t program_counter/);assert.equal(q.context.split("\n").filter(x=>/^0x[0-9A-F]{8} \| /.test(x)).length,4);}}
+});
+test("strict presentation suppresses extra derived visual aids but preserves PCB layout and source text",()=>{const q={id:"G3:fifo:1:0",type:"grid",prompt:"Trace",context:"Reference string: 1, 2, 3."};assert.equal(v.given(q,{strict:true}),"");assert.match(v.given(fixed,{strict:true}),/Raw memory dump/);assert.doesNotMatch(v.given(fixed),/vc-field/);});

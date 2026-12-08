@@ -62,9 +62,23 @@ function generatedGiven(q,gen=root.ACEGen){
  if(!body)return "";
  return '<section class="vc-given" aria-label="Given data">'+body+(c?'<div class="vc-rules">'+esc(c)+'</div>':"")+'</section>';
 }
-function given(q){
+function rawByteTable(bytes,base=null){
+ const headers=["Address",...Array.from({length:16},(_,i)=>"+"+i.toString(16).toUpperCase())];
+ const rows=Array.from({length:Math.ceil(bytes.length/16)},(_,r)=>[base===null?"+"+(r*16).toString(16).toUpperCase().padStart(2,"0"):"0x"+(base+r*16).toString(16).toUpperCase().padStart(8,"0"),...Array.from({length:16},(_,i)=>bytes[r*16+i]===undefined?"":hex(bytes[r*16+i]))]);
+ return table(headers,rows,"Raw memory dump (increasing byte offsets)");
+}
+function given(q,{strict=false}={}){
  const p=pcb(q);
- if(p)return '<section class="vc-given" aria-label="PCB input data"><p>Extract each field from the memory dump. Enter unsigned decimal values.</p><div class="vc-facts"><span><small>Byte order</small><b>'+esc(p.endian)+'-endian</b></span><span><small>Layout</small><b>Packed · no padding</b></span><span><small>Answer format</small><b>Decimal</b></span></div><h4>Memory dump · increasing byte offsets</h4><div class="vc-fields">'+p.fields.map((f,i)=>'<div class="vc-field vc-tone-'+i%4+'"><div><b>'+esc(f.name)+'</b><small>'+f.width+' bytes · offsets '+f.offset+'–'+(f.offset+f.width-1)+'</small></div>'+bytesMarkup(f.bytes)+'</div>').join("")+'</div><details class="vc-original"><summary>Original question data</summary><p>'+esc(q.prompt)+'</p>'+(q.context?'<pre>'+esc(q.context)+'</pre>':"")+'</details></section>';
+ if(p){
+  const layout=table(["Field","Byte offset (decimal)","Size (bytes)"],p.fields.map(f=>[f.name,f.offset,f.width]),"PCB layout");
+  return '<section class="vc-given" aria-label="PCB input data"><p>Foundational PCB drill. Assume '+esc(p.endian)+'-endian byte order, packed layout, no padding. Enter unsigned decimal values.</p>'+layout+rawByteTable(p.fields.flatMap(f=>f.bytes))+'</section>';
+ }
+ if(/^(?:G3:pcbexam|C48:pcb64):\d+:\d+$/.test(q.id)){
+  const c=String(q.context??""),mark="Raw memory dump (increasing byte offsets):\n",i=c.indexOf(mark);
+  if(i>=0){const lines=c.slice(i+mark.length).split("\n"),head=lines.shift().split(" | "),rows=lines.map(l=>l.split(" | "));if(head.length===17&&rows.length===4&&rows.every(r=>r.length===17&&r.slice(1).every(b=>/^[0-9A-F]{2}$/.test(b))))return '<section class="vc-given" aria-label="PCB input data"><pre class="context">'+esc(c.slice(0,i).trim())+'</pre>'+table(head,rows,"Raw memory dump (increasing byte offsets)")+'</section>';}
+ }
+ // Independent exam: original question text and source tables only; no extracted parameter cards.
+ if(strict)return "";
  // Preserve the complete original wording; only transform a strictly recognized matrix.
  const lines=String(q.context??"").split("\n"),header=lines.findIndex(l=>/^(Process \| Allocation \| (Max|Outstanding request)|Segment \| Base \| Limit)$/.test(l));
  if(header>=0){const heads=lines[header].split(" | "),rows=[];let i=header+1;while(i<lines.length&&/^(P\d+|\d+) \| /.test(lines[i])){let row=lines[i].split(" | ");if(row.length!==heads.length)return "";rows.push(row);i++;}
@@ -204,6 +218,13 @@ function schedulingDecisions(timeline,processes,ready){
 }
 function solution(q,gen=root.ACEGen){
  const p=pcb(q);if(p)return pcbSolution(q,p);
+ if(/^G3:pcbexam:\d+:\d+$/.test(q.id)){
+  const b=generated(q,gen);if(!b)return "";
+  const n=gen.parseId(q.id).index,pcbIndex=Math.floor(n/5),field=n%5,off=[0,4,8,20,24][field],w=[4,4,8,4,8][field],raw=b.spec.bytes.slice(pcbIndex*32+off,pcbIndex*32+off+w),rev=[...raw].reverse(),v=rev.reduce((a,x)=>a*256n+BigInt(x),0n);
+  const expected=field===1?["New","Ready","Running","Waiting","Terminated"][Number(v)]:field===2||field===4?"0x"+v.toString(16).toUpperCase().padStart(16,"0"):String(v);
+  if(String(expected)!==String(q.answer))return "";
+  return section(step(1,"Locate the field",para("PCB "+(pcbIndex+1)+", offset 0x"+off.toString(16).toUpperCase().padStart(2,"0")+", "+w+" bytes."))+step(2,"Reverse whole bytes",para(raw.map(hex).join(" ")+" → "+rev.map(hex).join(" ")))+step(3,"Use the requested answer format",para("0x"+v.toString(16).toUpperCase().padStart(w*2,"0")+" → "+expected)));
+ }
  let b=generated(q,gen);if(!b){try{b=fixedBundle(q,root.ACECompute)||extraFixed(q,root.ACECompute)}catch{return "";}}if(!b)return "";
  const {kind:k,spec:s,result:r}=b;let parts=[];
  const add=(t,html)=>parts.push(step(parts.length+1,t,html));
