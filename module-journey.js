@@ -19,7 +19,7 @@ function journey({bank,by,registry,generator,topic,engine,study,modules,history=
   let earned=0,total=0;for(const id of r.ids){const q=by[id],g=engine.grade(q,own(r.firstAnswers,id)?r.firstAnswers[id]:undefined);earned+=g.earned;total+=g.total;}
   return {id:r.id,earned,total,pct:total?Math.round(1000*earned/total)/10:null,complete:total>0&&earned===total&&!r.expired,expired:!!r.expired,at:r.finished,assisted:!!r.assisted};
  }
- const rows=Object.entries(modules).map(([id,name])=>{
+ const rows=Object.entries(modules).sort(([a],[b])=>Number(a)-Number(b)).map(([id,name])=>{
   const c=topic.catalog(bank,registry,id),theory=eligible.filter(q=>q.module===id&&study.kind(q)==='theory'),problems=eligible.filter(q=>q.module===id&&study.kind(q)==='problem');
   const available={theory:theory.length>0,choices:problems.length>0||c.families.length>0,manual:problems.length>0||c.families.length>0};
   const checkpoints={};
