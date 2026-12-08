@@ -48,7 +48,7 @@ function current(){return snapshot({store,by:BY,registry:REG,mastery:M,families:
 api.current=current;
 const e=esc,pct=(n,d)=>percent(n,d)===null?'Not assessed':percent(n,d)+'%';
 const bar=(n,d,label)=>d>0?'<progress class="rd-bar" max="'+d+'" value="'+Math.min(n,d)+'" aria-label="'+e(label)+'"></progress>':'<span class="rd-unknown">Evidence unavailable</span>';
-const action=(n,cls='primary')=>n.family?'<button class="'+cls+'" data-focus="lab" data-family="'+e(n.family)+'">'+e(n.label)+'</button>':btn(n.label,n.action,n.key?'data-key="'+e(n.key)+'"':'',cls);
+const action=(n,cls='primary')=>n.action==='history'&&unfinished().length?btn('Resume saved session',unfinished()[0]===store.active?'resume':'resume-draft','data-id="'+e(unfinished()[0].id)+'"',cls):n.family?'<button class="'+cls+'" data-focus="lab" data-family="'+e(n.family)+'">'+e(n.label)+'</button>':btn(n.label,n.action,n.key?'data-key="'+e(n.key)+'"':'',cls);
 function hero(s,compact=false){
  return '<section class="rd-hero panel" aria-label="ACE final readiness"><div class="rd-head"><div><span class="rd-kicker">ACE FINAL READINESS</span><h2>'+ (s.ready?'All internal criteria met':s.completed?'Building readiness':'Start building readiness')+'</h2><p>'+ (s.ready?'Maintain your skills with fresh and delayed practice.':(5-s.completed)+' milestones remaining. One step at a time.')+'</p></div><div class="rd-ring" style="--rd-angle:'+s.completed*72+'deg" aria-label="'+s.completed+' of 5 milestones complete"><div><strong>'+s.completed+'/5</strong><small>milestones</small></div></div></div>'+ (compact?btn('View final readiness','history','','primary'):'<div class="rd-next"><span class="rd-kicker">NEXT BEST ACTION</span><h3>'+e(s.next.label)+'</h3><p>'+e(s.next.reason)+'</p>'+action(s.next)+'</div>')+'</section>';
 }
@@ -69,7 +69,7 @@ function trends(s){
 }
 const oldHome=home,oldHistory=historyView;
 home=function(){return hero(current(),true)+oldHome();};
-historyView=function(){const s=current();return '<div class="focus-page rd-page"><header class="focus-heading"><h1>Final readiness</h1><p>Know where you stand and what to do next.</p><button type="button" class="sync-link" data-cloud-sync><span id="cloud-sync-inline" role="status">Progress &amp; sync</span></button></header>'+hero(s)+metrics(s)+milestones(s)+curriculum(s)+trends(s)+'<details class="focus-details rd-previous"><summary>Study history, saved attempts and backup</summary>'+oldHistory().replace('id="cloud-sync-inline"','class="rd-sync-secondary"')+'</details></div>';};
+historyView=function(){const s=current();return '<div class="focus-page rd-page"><header class="focus-heading"><h1>Final readiness</h1><p>Know where you stand and what to do next.</p><button type="button" class="sync-link" data-cloud-sync><span id="cloud-sync-inline" role="status">Progress &amp; sync</span></button></header>'+hero(s)+metrics(s)+milestones(s)+curriculum(s)+trends(s)+'<details class="focus-details rd-previous"><summary>Study history, saved attempts and backup</summary>'+oldHistory().replaceAll('id="cloud-sync-inline"','class="rd-sync-secondary"')+'</details></div>';};
 const oldAce=aceView;
 aceView=function(){return hero(current(),true)+oldAce();};
 render();
