@@ -51,3 +51,19 @@ test('independent C++17 execution matches all 54 executable code-trace answers',
   check(forms[3],e=>['x.add({11,4,3,0});',e(1,'x.freeCount()'),e(2,'x.pick()'),e(3,'x.freeCount()'),'x.tick(11);x.add({22,2,3,1});',e(4,'x.jobs()'),e(5,'x.pick()'),'x.tick(11);',e(6,'x.freeCount()'),'x.add({33,1,2,2});',e(7,'x.pick()'),e(8,'x.freeCount()'),'x.tick(33);',e(9,'x.freeCount()'),e(10,'x.jobs()'),e(11,'x.pick()'),'x.tick(11);x.tick(11);',e(12,'x.freeCount()'),e(13,'x.pick()'),'x.tick(22);x.tick(22);',e(14,'x.freeCount()')].join('\n'));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('optional final-focused practice is cumulative, post-midterm weighted, unreserved and preserves computation',()=>{
+ const X=ctx.ACEExams;
+ for(const focus of X.focuses)for(const seed of [0,1,17,42,12345,4294967295]){
+  const standard=X.build('carbon',d.bank,d.blueprints,{focus,seed,minutes:130,now:10000});
+  const revised=X.build('carbon',d.bank,d.blueprints,{focus,seed,minutes:130,now:10000,finalTheory:true});
+  const theory=Array.from(revised.run.ids.slice(0,17)).map(id=>by[id]);
+  assert.equal(theory.filter(q=>['07','08','09'].includes(q.module)).length,11);
+  for(const m of ['01','02','03','04','05','06','07','08','09'])assert.ok(theory.some(q=>q.module===m));
+  assert.ok(theory.every(q=>!q.heldout&&!q.examOnly));
+  assert.deepEqual(Array.from(revised.run.ids.slice(17)),Array.from(standard.run.ids.slice(17)));
+  const lookup={...by,...Object.fromEntries(revised.records.map(q=>[q.id,q]))};
+  assert.equal(revised.run.ids.reduce((n,id)=>n+lookup[id].points,0),80);
+  assert.equal(revised.run.deadline-revised.run.started,130*60000);
+ }
+});
