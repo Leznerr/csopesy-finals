@@ -154,3 +154,12 @@
  .touch-first .question-panel .question-actions.native-compact-dock [data-action=check]{font-size:.9rem!important}
  .touch-first .question-panel .question-actions.native-compact-dock [hidden]{display:none!important}
 }
+
+/* Selection is not correctness. Preserve visible option letters and distinct graded states. */
+@media(max-width:1100px){
+ html body.touch-first .question-panel .choice:has(input:checked):not(.correct):not(.wrong) .choice-letter{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+ html body.touch-first .question-panel .choice.correct{background:color-mix(in srgb,var(--ok) 8%,var(--panel));border-color:var(--ok);box-shadow:none}
+ html body.touch-first .question-panel .choice.wrong{background:color-mix(in srgb,var(--err) 8%,var(--panel));border-color:var(--err);box-shadow:inset 0 0 0 1px var(--err)}
+ html body.touch-first .question-panel .choice.correct .choice-letter{background:var(--panel);color:var(--ok);border-color:var(--ok)}
+ html body.touch-first .question-panel .choice.wrong .choice-letter{background:var(--panel);color:var(--err);border-color:var(--err)}
+}
