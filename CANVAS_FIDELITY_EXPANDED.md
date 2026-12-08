@@ -24,3 +24,6 @@ A separate test-only oracle parses displayed givens rather than calling the prod
 
 ## Extended independent verification
 Across 14 seeds, independent prompt-derived reference calculations now exercise all 50 catalogued competencies, 1764 records and 21364 answer fields with zero discrepancies. This includes specialized queue policies, arrival-allocated and whole-process swapping, synchronization, Banker/detection/graph problems and C++ code traces. The C++ checks are independent hand-modelled traces, not compiled execution. A few individual subproblems within covered families still lack an independent oracle; the entire legacy question bank and browser integration remain separate outstanding checks.
+
+## Complete generated skill-record sample
+The final four subproblem types (two multilevel/bit-index cases, combined TLB/fault EAT, compaction) have independent expected-value calculations. All 1820 generated skill records and 21546 answer fields across 14 seeds are covered, with zero mismatches. Coverage is of the new C48 skill assessment samples, not all legacy questions or every possible seed. Compaction reference assumes packing from the low-address end, as conventionally taught.

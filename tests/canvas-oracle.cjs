@@ -108,6 +108,10 @@ function audit(X,env,seeds){
   {const q=X.build("cpp4",seed,env)[0],[size,f0,f1,f3]=q.context.match(/Fresh PageTable\(4,(\d+)\); map\(0,(\d+)\), map\(1,(\d+)\), map\(3,(\d+)\)/).slice(1).map(Number),a=+q.rows[0].match(/\d+/)[0],b=+q.rows[6].match(/translate\((\d+)\)/)[1];check("cpp4",q,[f1*size+a%size,-1,-1,3,-1,"yes",b%size,"no","int","no"]);}
   {const q=X.build("cpp5",seed,env)[0],[n,ids]=q.context.match(/Fresh SimSemaphore\((\d+)\); ([A-Z, ]+) wait in order/).slice(1),p=ids.split(", "),k=+n;check("cpp5",q,[k-1,k-p.length,p.length-k,p[k],k-p.length+1,p[k+1]||"None",Math.max(0,p.length-k-2),"FIFO","no","no"]);}
   {const q=X.build("cpp6",seed,env)[0],n=+q.context.match(/Fresh MemoryPool\((\d+)\)/)[1],k=n/2,a=range(k).join(","),b=range(k).map(i=>i+k).join(",");check("cpp6",q,[a,b,"true",a,b,2,0,"false","no","no","yes"]);}
+
+  {const [,q,b]=X.build("bits",seed,env),[bits,size,pte,ram]=q.context.match(/(\d+)-bit VA; (\d+) B page, (\d+) B PTE; inner table one page; physical RAM (\d+) MiB/).slice(1).map(Number),offset=Math.log2(size),inner=Math.log2(size/pte);check("bits",q,[offset,inner,bits-offset-inner,ram*2**20/size]);const address=BigInt(b.context.match(/virtual address (0x[0-9A-F]+)/)[1]);check("bits",b,[Number(address>>22n),Number((address>>12n)&1023n),"0x"+(address&4095n).toString(16).toUpperCase()]);}
+  {const q=X.build("demand",seed,env)[2],[ram,hit,prob,ms]=q.context.match(/RAM (\d+) ns; TLB hit (\d+)%, lookup ignored; one-level table\. Fault probability ([\d.]+); total fault path (\d+) ms/).slice(1).map(Number),normal=ram*(2-hit/100);check("demand",q,[round(normal),round((1-prob)*normal+prob*ms*1e6)]);}
+  {const q=X.build("allocation",seed,env)[1],[base,total,a,b,c,d,req]=q.context.match(/starts at (\d+) KB and is (\d+) KB long\. A=(\d+), B=(\d+), C=(\d+), D=(\d+) allocate consecutively\. B and D finish\. Request (\d+) KB/).slice(1).map(Number),free=total-a-c,largest=Math.max(b,total-a-b-c);check("allocation",q,[free,largest,largest>=req?"yes":"no",base+a+c]);}
  }
  return {skills:Object.keys(coverage).length,scenarios,fields,coverage,failures};
 }
