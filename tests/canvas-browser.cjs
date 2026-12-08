@@ -16,6 +16,18 @@ for(const width of [390,1440])for(const theme of ['light','dark']){
  fs.mkdirSync('browser-evidence',{recursive:true});await p.screenshot({path:'browser-evidence/canvas-final-'+width+'-'+theme+'.png'});
  await p.evaluate(()=>{finish(false,true);});await p.waitForFunction(()=>view==='results');assert.ok(await p.evaluate(id=>store.history.some(r=>r.id===id),state.id));
  await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!window.ACEFocus);assert.ok(await p.evaluate(id=>store.history.some(r=>r.id===id),state.id));
+ await p.evaluate(()=>go('mocks'));
+ await p.locator('[data-focus=gridfinal]').click();
+ await p.waitForFunction(()=>view==='exam'&&store.active?.canvasScope==='gridfinal');
+ const gridState=await p.evaluate(()=>({id:store.active.id,deadline:store.active.deadline,points:store.active.ids.reduce((n,id)=>n+BY[id].points,0),first:BY[store.active.ids[0]]}));
+ assert.equal(gridState.first.type,'grid');assert.equal(gridState.first.rows.length,2);assert.ok(gridState.points>80);
+ assert.equal(await p.locator('[data-action=check]').count(),0);
+ assert.equal(await p.locator('.vc-solution,.cf-feedback').count(),0);
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!window.ACEFocus&&view==='exam');
+ assert.equal(await p.evaluate(()=>store.active.id),gridState.id);
+ assert.equal(await p.evaluate(()=>store.active.deadline),gridState.deadline);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));
+ await p.screenshot({path:'browser-evidence/canvas-grid-'+width+'-'+theme+'.png'});
  assert.deepEqual(errors,[]);
  }finally{await ctx.close();}
 }
