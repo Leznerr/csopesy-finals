@@ -4,7 +4,7 @@
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x||{},k);
 const variantKey=id=>id.replace(/^V\d+-/,'V:');
 const stageKey=r=>r.moduleStudyTrack==='theory'?'theory':r.moduleStudyTrack==='problem'?(r.answerMode==='choices'?'choices':'manual'):null;
-function journey({bank,by,registry,generator,topic,engine,study,modules,history=[],saved=[]}){
+function journey({bank,by,registry,generator,topic,engine,study,modules,history=[],saved=[],essential=null}){
  const eligible=bank.filter(q=>!q.examOnly&&!q.heldout),recent=[...new Map(history.map(r=>[r.id,r])).values()].sort((a,b)=>(b.finished||b.started)-(a.finished||a.started));
  const draft=saved.filter(r=>r.moduleStudyTrack&&own(modules,r.topicModule));
  function result(r,module,track,expected,families){
@@ -29,11 +29,12 @@ function journey({bank,by,registry,generator,topic,engine,study,modules,history=
    let latest=null;for(const r of recent){if(r.topicModule!==id||stageKey(r)!==key||(key==='choices'?r.assisted!==true:!!r.assisted))continue;latest=result(r,id,track,expected,track==='problem'?c.families:[]);if(latest)break;}
    checkpoints[key]={available:true,latest,complete:!!latest?.complete};
   }
-  const required=['theory','manual'].filter(k=>available[k]),complete=required.length>0&&required.every(k=>checkpoints[k].complete);
+  const skills=essential?essential.api.progress(id,history,essential.env,engine):[];if(skills.length){const old=checkpoints.manual;available.manual=available.choices=true;checkpoints.manual={...old,available:true,legacyComplete:old.complete,latest:null,complete:skills.every(x=>x.mastered),essential:skills};}
+ const required=['theory','manual'].filter(k=>available[k]),complete=required.length>0&&required.every(k=>checkpoints[k].complete);
   const done=required.filter(k=>checkpoints[k].complete).length;
   const pending=draft.find(r=>r.topicModule===id);
-  let next=pending?{type:'resume',stage:stageKey(pending),id:pending.id}:complete?{type:'next'}:!checkpoints.theory.complete&&available.theory?{type:'start',stage:'theory'}:available.choices&&!checkpoints.choices.latest&&!checkpoints.manual.latest?{type:'start',stage:'choices'}:{type:'start',stage:'manual'};
-  return {id,name,available,checkpoints,required,done,complete,next,theoryCount:theory.length,problemCount:problems.length,familyCount:c.families.length};
+  let next=pending?{type:'resume',stage:stageKey(pending),id:pending.id}:complete?{type:'next'}:!checkpoints.theory.complete&&available.theory?{type:'start',stage:'theory'}:!skills.length&&available.choices&&!checkpoints.choices.latest&&!checkpoints.manual.latest?{type:'start',stage:'choices'}:{type:'start',stage:'manual'};
+  return {id,name,available,checkpoints,required,done,complete,next,skills,theoryCount:theory.length,problemCount:problems.length,familyCount:c.families.length};
  });
  const next=rows.find(m=>m.id===draft[0]?.topicModule)||rows.find(m=>!m.complete)||null;
  return {rows,next,coreDone:rows.filter(m=>Number(m.id)<=9&&m.complete).length,coreTotal:rows.filter(m=>Number(m.id)<=9).length,extraDone:rows.filter(m=>Number(m.id)>9&&m.complete).length,extraTotal:rows.filter(m=>Number(m.id)>9).length};
