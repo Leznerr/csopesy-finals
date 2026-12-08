@@ -23,3 +23,6 @@
 
 .ms-roadmap-jump{display:none;min-height:44px;text-align:left;border:0;background:transparent;color:var(--accent);font-weight:650;padding:0;justify-self:start}.ms-map-list button{scroll-margin-top:84px}
 @media(max-width:1149px){.ms-roadmap-jump{display:inline-flex;align-items:center}}
+
+/* v4.6 Essential Mastery: compact competency list, no additional primary navigation. */
+.ms-skills{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.ms-skills summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:650;font-size:.9rem}.ms-skills progress{width:100%;height:6px;accent-color:var(--accent);margin:2px 0 8px}.ms-skill-list{display:grid;gap:0}.ms-skill{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);min-width:0}.ms-skill span{display:grid;gap:4px;min-width:0}.ms-skill b{font-size:.87rem;overflow-wrap:anywhere}.ms-skill small,.ms-skills>small{font-size:.75rem;color:var(--muted);line-height:1.5}.ms-skill button{min-height:44px;min-width:60px;flex:none}.ms-skill button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

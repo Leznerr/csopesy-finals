@@ -187,6 +187,7 @@ function selfTest(){
 const api={schedule,paging,replacement,decodePCB,encodePCB,examples,lessons,drill,selfTest,PCB_FIELDS};
 if(typeof module!=="undefined"&&module.exports){module.exports=api;return;}
 root.ACEAcademy=api;
+if(root.ACEAcademyCoreOnly)return;
 // UI is isolated from ACE's graded bank and storage. Existing ACE practice runs remain unchanged.
 let topic="metrics",mode="learn",step=0,config={},draft={},result=null,exercise=null,answers={},feedback=null,attemptSeed=1,marks={},sessions={},independent=false,storageFailed=false,choiceMode=false;
 try{marks=JSON.parse(localStorage.getItem("csopesy-academy-v1")||"{}")||{};sessions=JSON.parse(localStorage.getItem("csopesy-academy-drafts-v2")||"{}")||{};}catch{}
