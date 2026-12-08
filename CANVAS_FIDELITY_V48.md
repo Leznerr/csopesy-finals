@@ -1,0 +1,16 @@
+# Canvas fidelity remediation (v4.8 candidate)
+
+Baseline: main d67f540c29e464c8ed58e8e0bf98f9dcac16bc62. This is a targeted remediation, not a certification of the whole bank or an official final-exam reconstruction.
+
+## Source evidence and gaps
+
+* Official Exercise 4: two consecutive 32-byte PCBs, offsets 00/04/08/10/14/18, mixed uint32_t and uint64_t, little-endian, 10 questions; PID/open-file count decimal, state multiple choice, PC/parent pointer 16 hexadecimal digits. Existing LAB-PCB and G3:pcb are simplified foundation drills. The new pcbexam generator uses fresh values and the same source structure; full lab is 10 points. The 80-point generated scheduling mock takes eight of these (omits open-file count) to preserve its blueprint. Existing IDs and historical answers are unchanged.
+* Official Exercises 1–3: five-process arrival/burst/priority table, CT/TAT/WT and averages, RR quantum 2 in class exercise. Current generated schedules use explicit event, tie and quantum rules and five processes; do not imply every generated policy is the official one. Retain source-provided formulas when present. Some Canvas accepted cells are inconsistent (e.g. Exercise 3); accepted answers are not automatically an independent oracle.
+* Mock Final PDF: authored supplementary 120-point/180-minute mock; 80/130 is a midterm-based practice blueprint, not confirmed final weighting. Part VI dispatch-based paging and legacy arrival-based whole-process swapping are different models; never conflate them. Page replacement, memory, synchronization and program analysis need independent cross-source validation beyond regression checks.
+* Code inspection: numeric worksheets used typed inputs in deferred tests, but immediate feedback was the default setup. Choice-assisted module study can present generated distractors; now deferred is the default and deferred module problem controls are manual. Native discrete-choice grids retain their supplied options in regular mock forms, preserving midterm-like input types. Strict mode renders original question data without supplemental parameter cards; original rules remain visible. Legacy PCB now presents a raw dump with a separate field table.
+* Existing Essential PCB and Academy exercises have richer widths; Essential currently uses one record, and its historical IDs must remain stable. The new full 10-question format is available in the generated lab and comprehensive mock; existing fixed legacy items have not been rewritten. Follow-up: create source-faithful Essential progression without invalidating existing progress.
+* Remaining release gates: full browser and mobile visual checks, all CI green, audit each fixed/generated family against the official source, independent answer-oracle checks (not self-grading), check reference-string lengths/difficulty, dispatch-based paging vs whole-process swapping, final form coverage and actual official final format if available. No unsupported 100% fidelity claim.
+
+## Verification
+
+New tests: 100 seeds × 10 questions using Node Buffer independent decoding; checks raw dump, offsets, formats, generator resolution, grading and no pre-answer worked solutions. Updated renderer regression count and legacy PCB browser expectations. No claim that these tests have run until CI results are observed.
