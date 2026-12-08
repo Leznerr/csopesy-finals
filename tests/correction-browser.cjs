@@ -20,6 +20,7 @@ const base='http://127.0.0.1:8765/';fs.mkdirSync('native-evidence',{recursive:tr
  assert.match(await p.locator('.correction-card h2').innerText(),/All mistakes corrected/);assert.equal(await p.locator('.correction-count').innerText(),'2/2');assert.equal(await p.locator('.correction-card [data-action=mistake-round]').count(),0);await shot('complete');
  assert.equal(await p.evaluate(()=>JSON.stringify(store.history[0])),source);assert.equal(await p.evaluate(()=>mistakeQueue().length),0);assert.equal(await p.evaluate(()=>validate(store)),true);
  await p.evaluate(id=>go('results',{snapshot:{reviewId:id,reviewIndex:0,reviewFilter:'all'}}),original.id);assert.match(await p.locator('.correction-card h2').innerText(),/All mistakes corrected/);assert.deepEqual(errors,[]);
+ await p.evaluate(()=>go('academy'));await p.locator('[data-ac=fresh]').first().click();const prompt=await p.locator('.ac-content .panel').last().innerText();await p.locator('[data-ac=check]').click();await p.locator('[data-ac=retry-problem]').click();assert.equal(await p.locator('[data-ac-answer]:disabled').count(),0);assert.ok(await p.locator('[data-ac-answer]').evaluateAll(es=>es.every(e=>e.value==='')));assert.equal(await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('csopesy-academy-drafts-v2'));return s[s.lastTopic].correctingProblem}),true);await shot('academy-retry');
  console.log('CORRECTION_LOOP_PASS '+profile.name+' '+theme);
  }finally{await ctx.close();await b.close();}
 }})().catch(e=>{console.error(e);process.exitCode=1});
