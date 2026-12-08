@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 const root=document.documentElement, standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const release=document.querySelector('meta[name="ace-release"]')?.content||'unknown';
 let registration=null, deferred=null, ready=false, failed=false, pending=false, checking=false, updateMessage='';
 const observedRegistrations=new WeakSet(),observedWorkers=new WeakSet();
 function mode(){root.dataset.appMode=standalone()?'standalone':'browser';}
@@ -11,7 +12,7 @@ button.type='button';button.className='native-app-settings';button.textContent='
 document.querySelector('.rail-foot')?.append(button);
 function status(){
  if(failed)return 'Offline setup unavailable. Online study still works.';
- if(pending)return 'Update downloaded. Save your work, then close all app and browser windows before reopening.';
+ if(pending)return 'Update downloaded, not installed yet. Save your work, fully close this app from your phone’s app switcher and close any ACE browser tabs, then reopen. Do not clear app data.';
  if(ready&&navigator.serviceWorker?.controller)return 'Ready for offline study on this device.';
  return 'Preparing offline study. Keep this page online until ready.';
 }
@@ -19,7 +20,8 @@ function refresh(){const s=document.getElementById('native-offline-status');if(s
 button.addEventListener('click',()=>{
  if(document.getElementById('native-app-dialog'))return;
  const d=document.createElement('dialog');d.id='native-app-dialog';d.setAttribute('aria-labelledby','native-app-title');
- d.innerHTML='<div class="native-sheet-head"><h2 id="native-app-title">Your study app</h2><button type="button" data-native-close aria-label="Close app settings">Close</button></div><p class="native-app-mode"></p><section><h3>Home Screen</h3><p class="native-install-help"></p><button type="button" class="primary native-install" hidden>Install app</button></section><section><h3>Offline access</h3><p id="native-network-status"></p><p id="native-offline-status" role="status"></p><p>Study notes and take exams offline after setup. Sync requires internet.</p><details class="native-progress-info"><summary>Keep your study progress</summary><p>Safari and the installed app may store progress separately. Export a backup or sync before switching.</p></details><button type="button" data-native-update>Check for update</button><p id="native-update-message" role="status"></p></section><small>CSOPESY Finals ACE · v4.1</small>';
+ d.innerHTML='<div class="native-sheet-head"><h2 id="native-app-title">Your study app</h2><button type="button" data-native-close aria-label="Close app settings">Close</button></div><p class="native-app-mode"></p><section><h3>Home Screen</h3><p class="native-install-help"></p><button type="button" class="primary native-install" hidden>Install app</button></section><section><h3>Offline access</h3><p id="native-network-status"></p><p id="native-offline-status" role="status"></p><p>Study notes and take exams offline after setup. Sync requires internet.</p><details class="native-progress-info"><summary>Keep your study progress</summary><p>Safari and the installed app may store progress separately. Export a backup or sync before switching.</p></details><button type="button" data-native-update>Check for update</button><p id="native-update-message" role="status"></p></section><small id="native-release"></small>';
+ d.querySelector('#native-release').textContent='Installed page version · '+(release==='unknown'?'Unknown':'v'+release);
  d.querySelector('.native-app-mode').textContent=standalone()?'Running as a Home Screen app.':'Running in your browser.';
  d.querySelector('.native-install-help').textContent=standalone()?'Open CSOPESY ACE from your Home Screen.':'In Safari, tap Share → Add to Home Screen. Then launch CSOPESY ACE from its icon.';
  const install=d.querySelector('.native-install');install.hidden=!deferred||standalone();
@@ -88,7 +90,7 @@ async function checkForUpdate(){
    if(i>=3&&!latest?.installing)break;
    await new Promise(resolve=>setTimeout(resolve,500));
   }
-  if(!pending)updateMessage=registration?.installing?'Update is downloading. Keep studying.':'No downloaded update is waiting.';
+  if(!pending)updateMessage=registration?.installing?'Update is downloading. Keep studying.':'No update is waiting to install. This page is running '+(release==='unknown'?'an unversioned release':'v'+release)+'.';
  }catch{updateMessage='Could not check for updates. Try again when online.';}
  finally{checking=false;refresh();}
 }
@@ -103,6 +105,6 @@ if(supported){
  // Refresh status only while settings are visible; never reload or activate a waiting worker.
  setInterval(()=>{if(document.getElementById('native-app-dialog')&&!checking)void verify();},2000);
 }else failed=true;
-window.ACENativeApp={status,standalone,checkForUpdate};
+window.ACENativeApp={status,standalone,checkForUpdate,release};
 refresh();
 })();
