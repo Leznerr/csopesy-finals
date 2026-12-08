@@ -144,7 +144,16 @@ function build(mode,bank,blueprints,opts={}){let seed=opts.seed??(Date.now()>>>0
  const base=bank.filter(q=>!q.id.startsWith('G3:'));const codeSets=[...new Map(blueprints.map(b=>[b.code.join(','),b.code])).values(),...Array.from({length:4},(_,i)=>base.filter(q=>q.id.startsWith('CPP'+(i+3)+'-')).map(q=>q.id)).filter(x=>x.length===15)];let label,minutes=opts.minutes??0;let focus=opts.focus||'mixed';
  if(mode==='carbon'){
   if(!focuses.includes(focus))throw Error('Unknown exam focus');if(focus==='mixed')focus=pick(focuses.slice(1));label=`Carbon Copy · generated ${focusLabels[focus]} · seed ${seed}`;minutes=opts.minutes??130;
-  add('I · Scenario-based theory',E.selectTheory(base,17,['01','02','03','04','05','06','07','08','09','10'],r,opts.seen,true));
+  const standardTheory=E.selectTheory(base,17,['01','02','03','04','05','06','07','08','09','10'],r,opts.seen,true);
+  if(opts.finalTheory===true){
+   // Independent RNG: preserve the established computational seed sequence and historical Carbon Copy forms.
+   const tr=E.rng(G.seedMix(seed,4701)),late=['07','08','09'],counts=focus==='sync'?[5,3,3]:['memory','tlb'].includes(focus)?[3,5,3]:[3,3,5],selection=[];
+   const take=(m,n)=>{const pool=E.shuffle(base.filter(q=>q.module===m&&q.id.startsWith('T')&&q.type==='mc'&&!q.examOnly&&!q.heldout),tr).sort((a,b)=>(opts.seen?.[a.id]||0)-(opts.seen?.[b.id]||0));if(pool.length<n)throw Error('Insufficient theory coverage for '+m);const anchors=new Set(),chosen=[];for(const q of pool){if(chosen.length===n)break;if(!anchors.has(q.anchor)){anchors.add(q.anchor);chosen.push(q);}}for(const q of pool){if(chosen.length===n)break;if(!chosen.includes(q))chosen.push(q);}selection.push(...chosen.map(q=>q.id));};
+   for(const m of ['01','02','03','04','05','06'])take(m,1);
+   late.forEach((m,i)=>take(m,counts[i]));
+   label='Final-focused practice · '+focusLabels[focus]+' · seed '+seed;
+   add('I · Cumulative theory with post-midterm emphasis',E.shuffle(selection,tr));
+  }else add('I · Scenario-based theory',standardTheory);
   const rr=make('rr');add('II · Shared Round Robin scenario',rr.slice(2,12));let grids=[],metrics=null;
   if(focus==='multi'){let x=make(pick(['multi','multifcfs']));grids=[x[0]];metrics=x[1];}
   else if(['swaplru','oldest','noswap'].includes(focus)){let x=make(focus);grids=x.slice(0,2);metrics=x[2];}
